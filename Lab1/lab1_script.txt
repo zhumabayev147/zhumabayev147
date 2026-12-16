@@ -1,0 +1,450 @@
+/* =====================================================================
+   Lab 1. Creating a database
+   Subject area : Online Store (electronics, home appliances, books)
+   DBMS         : Oracle SQL (11g / 12c / 19c / 21c / 23ai, Oracle Live SQL)
+   Tables (7)   : CATEGORIES, SUPPLIERS, PRODUCTS, CUSTOMERS,
+                  EMPLOYEES, ORDERS, ORDER_ITEMS
+   Normal form  : 3NF
+   ---------------------------------------------------------------------
+   How to run:
+     SQL Developer -> open a worksheet, paste the script, press F5
+                      (Run Script), not Ctrl+Enter.
+     SQL*Plus      -> @lab1_script.txt
+   ===================================================================== */
+
+
+/* =====================================================================
+   PART 0. Clean-up: drop the tables if they already exist,
+           so the script can be run many times.
+   ===================================================================== */
+BEGIN
+    FOR t IN (SELECT table_name
+                FROM user_tables
+               WHERE table_name IN ('ORDER_ITEMS', 'ORDERS', 'EMPLOYEES',
+                                    'CUSTOMERS', 'PRODUCTS', 'SUPPLIERS',
+                                    'CATEGORIES'))
+    LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS';
+    END LOOP;
+END;
+/
+
+
+/* =====================================================================
+   PART 1. CREATE TABLE (data types + integrity constraints)
+   Parent tables are created first, child tables after them.
+   ===================================================================== */
+
+-- 1. Product categories
+CREATE TABLE categories (
+    category_id    NUMBER(5)       CONSTRAINT pk_categories PRIMARY KEY,
+    category_name  VARCHAR2(50)    CONSTRAINT nn_categories_name NOT NULL,
+    description    VARCHAR2(200),
+    CONSTRAINT uq_categories_name UNIQUE (category_name)
+);
+
+-- 2. Suppliers (companies that deliver products to the store)
+CREATE TABLE suppliers (
+    supplier_id    NUMBER(5)       CONSTRAINT pk_suppliers PRIMARY KEY,
+    company_name   VARCHAR2(100)   CONSTRAINT nn_suppliers_company NOT NULL,
+    contact_name   VARCHAR2(100),
+    phone          VARCHAR2(20)    CONSTRAINT nn_suppliers_phone NOT NULL,
+    email          VARCHAR2(100),
+    city           VARCHAR2(50),
+    CONSTRAINT uq_suppliers_phone UNIQUE (phone),
+    CONSTRAINT uq_suppliers_email UNIQUE (email)
+);
+
+-- 3. Products (each product belongs to one category and one supplier)
+CREATE TABLE products (
+    product_id     NUMBER(6)       CONSTRAINT pk_products PRIMARY KEY,
+    product_name   VARCHAR2(100)   CONSTRAINT nn_products_name NOT NULL,
+    category_id    NUMBER(5)       CONSTRAINT nn_products_category NOT NULL,
+    supplier_id    NUMBER(5)       CONSTRAINT nn_products_supplier NOT NULL,
+    price          NUMBER(10,2)    CONSTRAINT nn_products_price NOT NULL,
+    stock_qty      NUMBER(6)       DEFAULT 0 CONSTRAINT nn_products_stock NOT NULL,
+    CONSTRAINT chk_products_price CHECK (price > 0),
+    CONSTRAINT chk_products_stock CHECK (stock_qty >= 0),
+    CONSTRAINT fk_products_category FOREIGN KEY (category_id)
+        REFERENCES categories (category_id),
+    CONSTRAINT fk_products_supplier FOREIGN KEY (supplier_id)
+        REFERENCES suppliers (supplier_id)
+);
+
+-- 4. Customers
+CREATE TABLE customers (
+    customer_id        NUMBER(6)       CONSTRAINT pk_customers PRIMARY KEY,
+    first_name         VARCHAR2(50)    CONSTRAINT nn_customers_fname NOT NULL,
+    last_name          VARCHAR2(50)    CONSTRAINT nn_customers_lname NOT NULL,
+    email              VARCHAR2(100)   CONSTRAINT nn_customers_email NOT NULL,
+    phone              VARCHAR2(20),
+    city               VARCHAR2(50),
+    registration_date  DATE            DEFAULT SYSDATE
+                                       CONSTRAINT nn_customers_regdate NOT NULL,
+    CONSTRAINT uq_customers_email UNIQUE (email),
+    CONSTRAINT chk_customers_email CHECK (email LIKE '%_@_%._%')
+);
+
+-- 5. Employees (manager_id refers to the same table: self-relationship)
+CREATE TABLE employees (
+    employee_id    NUMBER(5)       CONSTRAINT pk_employees PRIMARY KEY,
+    first_name     VARCHAR2(50)    CONSTRAINT nn_employees_fname NOT NULL,
+    last_name      VARCHAR2(50)    CONSTRAINT nn_employees_lname NOT NULL,
+    position       VARCHAR2(50)    CONSTRAINT nn_employees_position NOT NULL,
+    hire_date      DATE            CONSTRAINT nn_employees_hiredate NOT NULL,
+    salary         NUMBER(10,2)    CONSTRAINT nn_employees_salary NOT NULL,
+    manager_id     NUMBER(5),
+    CONSTRAINT chk_employees_salary CHECK (salary > 0),
+    CONSTRAINT fk_employees_manager FOREIGN KEY (manager_id)
+        REFERENCES employees (employee_id) ON DELETE SET NULL
+);
+
+-- 6. Orders (header of an order: who, when, status)
+CREATE TABLE orders (
+    order_id       NUMBER(8)       CONSTRAINT pk_orders PRIMARY KEY,
+    customer_id    NUMBER(6)       CONSTRAINT nn_orders_customer NOT NULL,
+    employee_id    NUMBER(5),      -- NULL = online order without a consultant
+    order_date     DATE            DEFAULT SYSDATE
+                                   CONSTRAINT nn_orders_date NOT NULL,
+    status         VARCHAR2(15)    DEFAULT 'NEW'
+                                   CONSTRAINT nn_orders_status NOT NULL,
+    CONSTRAINT chk_orders_status CHECK
+        (status IN ('NEW', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED')),
+    CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id)
+        REFERENCES customers (customer_id),
+    CONSTRAINT fk_orders_employee FOREIGN KEY (employee_id)
+        REFERENCES employees (employee_id) ON DELETE SET NULL
+);
+
+-- 7. Order items (resolves the M:N relationship ORDERS <-> PRODUCTS)
+--    unit_price = price at the moment of the order (history),
+--    so it is NOT a duplicate of PRODUCTS.price.
+CREATE TABLE order_items (
+    order_id       NUMBER(8),
+    product_id     NUMBER(6),
+    quantity       NUMBER(4)       CONSTRAINT nn_items_qty NOT NULL,
+    unit_price     NUMBER(10,2)    CONSTRAINT nn_items_price NOT NULL,
+    CONSTRAINT pk_order_items PRIMARY KEY (order_id, product_id),
+    CONSTRAINT chk_items_qty   CHECK (quantity > 0),
+    CONSTRAINT chk_items_price CHECK (unit_price > 0),
+    CONSTRAINT fk_items_order FOREIGN KEY (order_id)
+        REFERENCES orders (order_id) ON DELETE CASCADE,
+    CONSTRAINT fk_items_product FOREIGN KEY (product_id)
+        REFERENCES products (product_id)
+);
+
+
+/* =====================================================================
+   PART 2. INSERT data
+   Parent rows first, then child rows (otherwise FOREIGN KEY error).
+   ===================================================================== */
+
+-- CATEGORIES (8 rows)
+INSERT INTO categories VALUES (1, 'Smartphones',     'Mobile phones and smartphones');
+INSERT INTO categories VALUES (2, 'Laptops',         'Laptops and ultrabooks');
+INSERT INTO categories VALUES (3, 'Audio',           'Headphones, speakers and audio equipment');
+INSERT INTO categories VALUES (4, 'Accessories',     'Chargers, cases, computer mice');
+INSERT INTO categories VALUES (5, 'Home Appliances', 'Small household appliances');
+INSERT INTO categories VALUES (6, 'Books',           'Printed books and textbooks');
+INSERT INTO categories VALUES (7, 'Gaming',          'Game consoles and accessories');
+INSERT INTO categories VALUES (8, 'Wearables',       'Smart watches and fitness bands');
+
+-- SUPPLIERS (6 rows)
+INSERT INTO suppliers VALUES (1, 'Alem Tech LLP',      'Yerlan Abenov',       '+7 727 300 1001', 'sales@alemtech.example.com',   'Almaty');
+INSERT INTO suppliers VALUES (2, 'Steppe Electronics', 'Marat Zhakupov',      '+7 717 250 2002', 'info@steppe-el.example.com',   'Astana');
+INSERT INTO suppliers VALUES (3, 'Nomad Books',        'Saule Ibraeva',       '+7 727 310 3003', 'books@nomad.example.com',      'Almaty');
+INSERT INTO suppliers VALUES (4, 'Caspian Trade',      'Ruslan Tleuov',       '+7 729 220 4004', 'trade@caspian.example.com',    'Aktau');
+INSERT INTO suppliers VALUES (5, 'Silk Road Import',   'Gulnara Omarova',     '+7 725 240 5005', 'import@silkroad.example.com',  'Shymkent');
+INSERT INTO suppliers VALUES (6, 'Baiterek Home',      'Askar Nurmagambetov', '+7 717 260 6006', 'home@baiterek.example.com',    'Astana');
+
+-- PRODUCTS (21 rows) : id, name, category, supplier, price (KZT), stock
+INSERT INTO products VALUES ( 1, 'Samsung Galaxy S24',         1, 1, 449990,  25);
+INSERT INTO products VALUES ( 2, 'Apple iPhone 15',            1, 2, 529990,  18);
+INSERT INTO products VALUES ( 3, 'Xiaomi Redmi Note 13',       1, 5, 119990,  40);
+INSERT INTO products VALUES ( 4, 'Lenovo IdeaPad 5',           2, 1, 389990,  12);
+INSERT INTO products VALUES ( 5, 'Apple MacBook Air M3',       2, 2, 699990,   8);
+INSERT INTO products VALUES ( 6, 'ASUS VivoBook 15',           2, 5, 279990,  15);
+INSERT INTO products VALUES ( 7, 'Sony WH-1000XM5',            3, 2, 189990,  20);
+INSERT INTO products VALUES ( 8, 'JBL Flip 6',                 3, 4,  64990,  35);
+INSERT INTO products VALUES ( 9, 'Apple AirPods Pro 2',        3, 2, 129990,  30);
+INSERT INTO products VALUES (10, 'Anker USB-C Charger 65W',    4, 5,  19990, 100);
+INSERT INTO products VALUES (11, 'Samsung Silicone Case S24',  4, 1,   9990,  80);
+INSERT INTO products VALUES (12, 'Logitech MX Master 3S',      4, 4,  54990,  25);
+INSERT INTO products VALUES (13, 'Philips Air Fryer XL',       5, 6,  89990,  14);
+INSERT INTO products VALUES (14, 'Tefal Electric Kettle',      5, 6,  24990,  50);
+INSERT INTO products VALUES (15, 'Dyson V15 Vacuum Cleaner',   5, 6, 349990,   6);
+INSERT INTO products VALUES (16, 'Abai: Book of Words',        6, 3,   4990,  60);
+INSERT INTO products VALUES (17, 'Clean Code',                 6, 3,  14990,  22);
+INSERT INTO products VALUES (18, 'Database System Concepts',   6, 3,  24990,  10);
+INSERT INTO products VALUES (19, 'Sony PlayStation 5',         7, 4, 299990,   9);
+INSERT INTO products VALUES (20, 'Apple Watch Series 9',       8, 2, 219990,  11);
+INSERT INTO products VALUES (21, 'Xiaomi Smart Band 8',        8, 5,  19990,  45);
+
+-- CUSTOMERS (20 rows)
+INSERT INTO customers VALUES ( 1, 'Aigerim',   'Nurlanova',     'aigerim.nurlanova@example.com',  '+7 701 111 0001', 'Almaty',    DATE '2025-01-15');
+INSERT INTO customers VALUES ( 2, 'Daniyar',   'Seitkali',      'daniyar.seitkali@example.com',   '+7 702 111 0002', 'Astana',    DATE '2025-02-03');
+INSERT INTO customers VALUES ( 3, 'Aruzhan',   'Bekova',        'aruzhan.bekova@example.com',     '+7 705 111 0003', 'Almaty',    DATE '2025-02-20');
+INSERT INTO customers VALUES ( 4, 'Nurlan',    'Kassymov',      'nurlan.kassymov@example.com',    '+7 707 111 0004', 'Shymkent',  DATE '2025-03-11');
+INSERT INTO customers VALUES ( 5, 'Dana',      'Akhmetova',     'dana.akhmetova@example.com',     '+7 708 111 0005', 'Karaganda', DATE '2025-03-28');
+INSERT INTO customers VALUES ( 6, 'Yerzhan',   'Tokhtarov',     'yerzhan.tokhtarov@example.com',  '+7 747 111 0006', 'Astana',    DATE '2025-04-09');
+INSERT INTO customers VALUES ( 7, 'Madina',    'Sultanova',     'madina.sultanova@example.com',   '+7 771 111 0007', 'Almaty',    DATE '2025-04-22');
+INSERT INTO customers VALUES ( 8, 'Alibek',    'Zhunusov',      'alibek.zhunusov@example.com',    '+7 775 111 0008', 'Aktobe',    DATE '2025-05-05');
+INSERT INTO customers VALUES ( 9, 'Kamila',    'Omarova',       'kamila.omarova@example.com',     '+7 776 111 0009', 'Almaty',    DATE '2025-05-19');
+INSERT INTO customers VALUES (10, 'Timur',     'Abdrakhmanov',  'timur.abdrakhmanov@example.com', '+7 777 111 0010', 'Astana',    DATE '2025-06-01');
+INSERT INTO customers VALUES (11, 'Zarina',    'Kairatova',     'zarina.kairatova@example.com',   '+7 778 111 0011', 'Pavlodar',  DATE '2025-06-14');
+INSERT INTO customers VALUES (12, 'Arman',     'Bekzhanov',     'arman.bekzhanov@example.com',    '+7 701 111 0012', 'Almaty',    DATE '2025-07-02');
+INSERT INTO customers VALUES (13, 'Asel',      'Mukhamedova',   'asel.mukhamedova@example.com',   '+7 702 111 0013', 'Shymkent',  DATE '2025-07-21');
+INSERT INTO customers VALUES (14, 'Bauyrzhan', 'Ismailov',      'bauyrzhan.ismailov@example.com', '+7 705 111 0014', 'Atyrau',    DATE '2025-08-08');
+INSERT INTO customers VALUES (15, 'Saltanat',  'Zhaksylykova',  'saltanat.zh@example.com',        '+7 707 111 0015', 'Astana',    DATE '2025-08-30');
+INSERT INTO customers VALUES (16, 'Yerlan',    'Duisenov',      'yerlan.duisenov@example.com',    '+7 708 111 0016', 'Almaty',    DATE '2025-09-12');
+INSERT INTO customers VALUES (17, 'Gaukhar',   'Temirbekova',   'gaukhar.temirbekova@example.com','+7 747 111 0017', 'Kostanay',  DATE '2025-10-03');
+INSERT INTO customers VALUES (18, 'Rustem',    'Nurpeisov',     'rustem.nurpeisov@example.com',   '+7 771 111 0018', 'Astana',    DATE '2025-10-25');
+INSERT INTO customers VALUES (19, 'Akbota',    'Serikova',      'akbota.serikova@example.com',    '+7 775 111 0019', 'Almaty',    DATE '2025-11-17');
+INSERT INTO customers VALUES (20, 'Olzhas',    'Baimukhanov',   'olzhas.baimukhanov@example.com', '+7 776 111 0020', 'Taraz',     DATE '2025-12-05');
+
+-- EMPLOYEES (8 rows). The director is inserted first, because
+-- other employees refer to him through manager_id.
+INSERT INTO employees VALUES (1, 'Serik',     'Abenov',        'Director',          DATE '2020-02-01', 900000, NULL);
+INSERT INTO employees VALUES (2, 'Aliya',     'Zhumabekova',   'Sales Manager',     DATE '2021-03-15', 600000, 1);
+INSERT INTO employees VALUES (3, 'Kanat',     'Ospanov',       'Warehouse Manager', DATE '2021-06-01', 550000, 1);
+INSERT INTO employees VALUES (4, 'Dinara',    'Kenzhebayeva',  'Sales Consultant',  DATE '2022-01-10', 380000, 2);
+INSERT INTO employees VALUES (5, 'Azamat',    'Rakhimov',      'Sales Consultant',  DATE '2022-09-05', 370000, 2);
+INSERT INTO employees VALUES (6, 'Laura',     'Amanova',       'Sales Consultant',  DATE '2023-04-17', 360000, 2);
+INSERT INTO employees VALUES (7, 'Nursultan', 'Yermekov',      'Courier',           DATE '2023-07-01', 300000, 3);
+INSERT INTO employees VALUES (8, 'Ainur',     'Bolatova',      'Courier',           DATE '2024-02-12', 290000, 3);
+
+-- ORDERS (25 rows) : id, customer, employee, date, status
+INSERT INTO orders VALUES ( 1,  1, 4,    DATE '2026-01-05', 'DELIVERED');
+INSERT INTO orders VALUES ( 2,  2, 5,    DATE '2026-01-08', 'DELIVERED');
+INSERT INTO orders VALUES ( 3,  3, 6,    DATE '2026-01-12', 'DELIVERED');
+INSERT INTO orders VALUES ( 4,  4, 4,    DATE '2026-01-20', 'DELIVERED');
+INSERT INTO orders VALUES ( 5,  1, 5,    DATE '2026-01-27', 'DELIVERED');
+INSERT INTO orders VALUES ( 6,  5, 6,    DATE '2026-02-02', 'DELIVERED');
+INSERT INTO orders VALUES ( 7,  6, 4,    DATE '2026-02-09', 'DELIVERED');
+INSERT INTO orders VALUES ( 8,  7, 5,    DATE '2026-02-14', 'DELIVERED');
+INSERT INTO orders VALUES ( 9,  8, 6,    DATE '2026-02-21', 'CANCELLED');
+INSERT INTO orders VALUES (10,  9, 4,    DATE '2026-03-01', 'DELIVERED');
+INSERT INTO orders VALUES (11, 10, 5,    DATE '2026-03-06', 'DELIVERED');
+INSERT INTO orders VALUES (12,  2, 6,    DATE '2026-03-12', 'DELIVERED');
+INSERT INTO orders VALUES (13, 11, 4,    DATE '2026-03-18', 'DELIVERED');
+INSERT INTO orders VALUES (14, 12, 5,    DATE '2026-03-25', 'DELIVERED');
+INSERT INTO orders VALUES (15, 13, 6,    DATE '2026-04-02', 'SHIPPED');
+INSERT INTO orders VALUES (16, 14, 4,    DATE '2026-04-08', 'SHIPPED');
+INSERT INTO orders VALUES (17,  3, 5,    DATE '2026-04-15', 'SHIPPED');
+INSERT INTO orders VALUES (18, 15, 6,    DATE '2026-04-22', 'PAID');
+INSERT INTO orders VALUES (19, 16, 4,    DATE '2026-04-29', 'PAID');
+INSERT INTO orders VALUES (20, 17, 5,    DATE '2026-05-04', 'PAID');
+INSERT INTO orders VALUES (21, 18, 6,    DATE '2026-05-10', 'PAID');
+INSERT INTO orders VALUES (22,  7, 4,    DATE '2026-05-16', 'NEW');
+INSERT INTO orders VALUES (23,  4, 5,    DATE '2026-05-22', 'NEW');
+INSERT INTO orders VALUES (24,  1, 6,    DATE '2026-05-28', 'NEW');
+INSERT INTO orders VALUES (25,  9, NULL, DATE '2026-06-01', 'NEW');
+
+-- ORDER_ITEMS (42 rows) : order, product, quantity, unit_price
+INSERT INTO order_items VALUES ( 1,  1, 1, 449990);
+INSERT INTO order_items VALUES ( 1, 11, 1,   9990);
+INSERT INTO order_items VALUES ( 2,  5, 1, 699990);
+INSERT INTO order_items VALUES ( 2, 12, 1,  54990);
+INSERT INTO order_items VALUES ( 3,  9, 1, 129990);
+INSERT INTO order_items VALUES ( 4,  3, 2, 119990);
+INSERT INTO order_items VALUES ( 4, 10, 2,  19990);
+INSERT INTO order_items VALUES ( 5, 16, 3,   4990);
+INSERT INTO order_items VALUES ( 5, 17, 1,  14990);
+INSERT INTO order_items VALUES ( 6, 13, 1,  89990);
+INSERT INTO order_items VALUES ( 6, 14, 1,  24990);
+INSERT INTO order_items VALUES ( 7, 19, 1, 299990);
+INSERT INTO order_items VALUES ( 8, 20, 1, 219990);
+INSERT INTO order_items VALUES ( 8,  9, 1, 129990);
+INSERT INTO order_items VALUES ( 9, 15, 1, 349990);
+INSERT INTO order_items VALUES (10,  2, 1, 529990);
+INSERT INTO order_items VALUES (10, 10, 1,  19990);
+INSERT INTO order_items VALUES (11,  4, 1, 389990);
+INSERT INTO order_items VALUES (11, 12, 1,  54990);
+INSERT INTO order_items VALUES (12,  8, 2,  64990);
+INSERT INTO order_items VALUES (13, 18, 2,  24990);
+INSERT INTO order_items VALUES (13, 17, 1,  14990);
+INSERT INTO order_items VALUES (14,  6, 1, 279990);
+INSERT INTO order_items VALUES (15,  3, 1, 119990);
+INSERT INTO order_items VALUES (15, 10, 1,  19990);
+INSERT INTO order_items VALUES (16,  7, 1, 189990);
+INSERT INTO order_items VALUES (17, 14, 2,  24990);
+INSERT INTO order_items VALUES (17, 16, 2,   4990);
+INSERT INTO order_items VALUES (18,  1, 1, 449990);
+INSERT INTO order_items VALUES (18,  9, 1, 129990);
+INSERT INTO order_items VALUES (18, 11, 1,   9990);
+INSERT INTO order_items VALUES (19, 19, 1, 299990);
+INSERT INTO order_items VALUES (19,  8, 1,  64990);
+INSERT INTO order_items VALUES (20, 13, 1,  89990);
+INSERT INTO order_items VALUES (21,  5, 1, 699990);
+INSERT INTO order_items VALUES (22, 12, 1,  54990);
+INSERT INTO order_items VALUES (22, 10, 1,  19990);
+INSERT INTO order_items VALUES (23, 20, 1, 219990);
+INSERT INTO order_items VALUES (24,  7, 1, 189990);
+INSERT INTO order_items VALUES (24, 16, 1,   4990);
+INSERT INTO order_items VALUES (25,  2, 1, 529990);
+INSERT INTO order_items VALUES (25, 10, 1,  19990);
+
+COMMIT;
+
+
+/* =====================================================================
+   PART 3. Simple queries for the demonstration
+   ===================================================================== */
+
+-- Q0. How many rows are in each table
+SELECT 'CATEGORIES'  AS table_name, COUNT(*) AS row_count FROM categories  UNION ALL
+SELECT 'SUPPLIERS',                 COUNT(*)              FROM suppliers   UNION ALL
+SELECT 'PRODUCTS',                  COUNT(*)              FROM products    UNION ALL
+SELECT 'CUSTOMERS',                 COUNT(*)              FROM customers   UNION ALL
+SELECT 'EMPLOYEES',                 COUNT(*)              FROM employees   UNION ALL
+SELECT 'ORDERS',                    COUNT(*)              FROM orders      UNION ALL
+SELECT 'ORDER_ITEMS',               COUNT(*)              FROM order_items;
+
+-- Q1. All products (SELECT *)
+SELECT * FROM products;
+
+-- Q2. Products more expensive than 200 000 KZT, most expensive first
+--     (WHERE + ORDER BY)
+SELECT product_name, price
+  FROM products
+ WHERE price > 200000
+ ORDER BY price DESC;
+
+-- Q3. Customers from Almaty whose first name starts with 'A' (LIKE)
+SELECT first_name, last_name, email
+  FROM customers
+ WHERE city = 'Almaty'
+   AND first_name LIKE 'A%';
+
+-- Q4. Orders made in March 2026 (BETWEEN with dates)
+SELECT order_id, customer_id, order_date, status
+  FROM orders
+ WHERE order_date BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'
+ ORDER BY order_date;
+
+-- Q5. Orders with status NEW or PAID (IN)
+SELECT order_id, order_date, status
+  FROM orders
+ WHERE status IN ('NEW', 'PAID');
+
+-- Q6. Product with its category and supplier (INNER JOIN of 3 tables)
+SELECT p.product_name,
+       c.category_name,
+       s.company_name AS supplier,
+       p.price
+  FROM products   p
+  JOIN categories c ON c.category_id = p.category_id
+  JOIN suppliers  s ON s.supplier_id = p.supplier_id
+ ORDER BY c.category_name, p.price DESC;
+
+-- Q7. Number of products and average price in every category
+--     (GROUP BY + aggregate functions)
+SELECT c.category_name,
+       COUNT(p.product_id)  AS products_count,
+       ROUND(AVG(p.price))  AS avg_price
+  FROM categories c
+  JOIN products   p ON p.category_id = c.category_id
+ GROUP BY c.category_name
+ ORDER BY products_count DESC;
+
+-- Q8. Total amount of every order (the total is calculated, not stored)
+SELECT o.order_id,
+       cu.first_name || ' ' || cu.last_name   AS customer,
+       o.order_date,
+       o.status,
+       SUM(oi.quantity * oi.unit_price)       AS order_total
+  FROM orders      o
+  JOIN customers   cu ON cu.customer_id = o.customer_id
+  JOIN order_items oi ON oi.order_id    = o.order_id
+ GROUP BY o.order_id, cu.first_name, cu.last_name, o.order_date, o.status
+ ORDER BY o.order_id;
+
+-- Q9. Customers who spent more than 500 000 KZT
+--     (cancelled orders are not counted) (HAVING)
+SELECT cu.customer_id,
+       cu.first_name || ' ' || cu.last_name   AS customer,
+       COUNT(DISTINCT o.order_id)             AS orders_count,
+       SUM(oi.quantity * oi.unit_price)       AS total_spent
+  FROM customers   cu
+  JOIN orders      o  ON o.customer_id = cu.customer_id
+  JOIN order_items oi ON oi.order_id   = o.order_id
+ WHERE o.status <> 'CANCELLED'
+ GROUP BY cu.customer_id, cu.first_name, cu.last_name
+HAVING SUM(oi.quantity * oi.unit_price) > 500000
+ ORDER BY total_spent DESC;
+
+-- Q10. Products more expensive than the average price (subquery)
+SELECT product_name, price
+  FROM products
+ WHERE price > (SELECT AVG(price) FROM products)
+ ORDER BY price DESC;
+
+-- Q11. Customers who have never made an order (LEFT JOIN + IS NULL)
+SELECT cu.customer_id, cu.first_name, cu.last_name, cu.city
+  FROM customers cu
+  LEFT JOIN orders o ON o.customer_id = cu.customer_id
+ WHERE o.order_id IS NULL;
+
+-- Q12. Products that were never ordered (NOT EXISTS)
+SELECT p.product_id, p.product_name
+  FROM products p
+ WHERE NOT EXISTS (SELECT 1
+                     FROM order_items oi
+                    WHERE oi.product_id = p.product_id);
+
+-- Q13. Employees and their managers (SELF JOIN)
+SELECT e.first_name || ' ' || e.last_name     AS employee,
+       e.position,
+       NVL(m.first_name || ' ' || m.last_name, '-') AS manager
+  FROM employees e
+  LEFT JOIN employees m ON m.employee_id = e.manager_id
+ ORDER BY e.employee_id;
+
+-- Q14. Top 5 best-selling products by quantity
+--      (FETCH FIRST works in Oracle 12c and newer)
+SELECT p.product_name,
+       SUM(oi.quantity) AS total_sold
+  FROM order_items oi
+  JOIN products    p  ON p.product_id = oi.product_id
+  JOIN orders      o  ON o.order_id   = oi.order_id
+ WHERE o.status <> 'CANCELLED'
+ GROUP BY p.product_name
+ ORDER BY total_sold DESC, p.product_name
+ FETCH FIRST 5 ROWS ONLY;
+
+-- Q15. Sales of every employee (orders handled and revenue)
+SELECT e.first_name || ' ' || e.last_name     AS employee,
+       COUNT(DISTINCT o.order_id)             AS orders_handled,
+       SUM(oi.quantity * oi.unit_price)       AS revenue
+  FROM employees   e
+  JOIN orders      o  ON o.employee_id = e.employee_id
+  JOIN order_items oi ON oi.order_id   = o.order_id
+ WHERE o.status <> 'CANCELLED'
+ GROUP BY e.first_name, e.last_name
+ ORDER BY revenue DESC;
+
+-- Q16. Monthly revenue in 2026 (date functions)
+SELECT TO_CHAR(o.order_date, 'YYYY-MM')       AS month,
+       COUNT(DISTINCT o.order_id)             AS orders_count,
+       SUM(oi.quantity * oi.unit_price)       AS revenue
+  FROM orders      o
+  JOIN order_items oi ON oi.order_id = o.order_id
+ WHERE o.status <> 'CANCELLED'
+ GROUP BY TO_CHAR(o.order_date, 'YYYY-MM')
+ ORDER BY month;
+
+-- Q17. UPDATE: order 22 was paid -> change its status, then check it
+UPDATE orders SET status = 'PAID' WHERE order_id = 22;
+SELECT order_id, status FROM orders WHERE order_id = 22;
+ROLLBACK;   -- undo the change, the data stays as it was inserted
+
+
+/* =====================================================================
+   PART 4. Checking the constraints (each statement must FAIL).
+   Remove "--" before a line to show the error to the teacher.
+   ===================================================================== */
+-- INSERT INTO products VALUES (22, 'Test', 99, 1, 1000, 1);         -- ORA-02291: FK, category 99 does not exist
+-- INSERT INTO products VALUES (22, 'Test',  1, 1, -50,  1);         -- ORA-02290: CHECK, price must be > 0
+-- INSERT INTO customers VALUES (21, 'Test', 'User', 'aigerim.nurlanova@example.com', NULL, NULL, SYSDATE); -- ORA-00001: UNIQUE email
+-- INSERT INTO orders VALUES (26, 1, 4, SYSDATE, 'LOST');            -- ORA-02290: CHECK, wrong status
+-- DELETE FROM categories WHERE category_id = 1;                     -- ORA-02292: child records (products) exist
