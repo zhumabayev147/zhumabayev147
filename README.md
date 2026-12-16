@@ -17,7 +17,7 @@
 | Lab | Тақырып | Материалдар |
 |---|---|---|
 | 1 | Creating a database: жобалау, CREATE TABLE, шектеулер, INSERT, қарапайым SELECT | [Lab1](Lab1/) |
-| 2 | Anonymous blocks: PL/SQL негіздері, IF/CASE/циклдар, курсорлар, record, INDEX BY table | дайындалады |
+| 2 | Anonymous blocks: PL/SQL негіздері, IF/CASE/циклдар, курсорлар, record, INDEX BY table | [Lab2](Lab2/): [1. Негіздер](Lab2/1_basics.md) |
 | 3 | Handling exceptions: predefined, non-predefined, user-defined | дайындалады |
 | 4 | Procedures: IN / OUT / IN OUT параметрлері, параметр беру тәсілдері | дайындалады |
 | 5 | Functions and packages: спецификация, дене, overloading, forward declaration | дайындалады |
