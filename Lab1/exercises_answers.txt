@@ -1,0 +1,193 @@
+/* =====================================================================
+   Lab 1 — жаттығулардың жауаптары (Library / Кітапхана)
+   Алдымен өзіңіз жазып көріңіз, содан кейін ғана осымен салыстырыңыз.
+   Oracle SQL. SQL Developer-де F5 (Run Script) арқылы іске қосылады.
+   ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   Ж1. Жобалау (жауап)
+   Кестелер : AUTHORS, BOOKS, READERS, LOANS
+   Байланыстар:
+     AUTHORS 1:N BOOKS    -> BOOKS кестесінде author_id (FK)
+     BOOKS   M:N READERS  -> аралық кесте LOANS (book_id FK, reader_id FK)
+   Неге LOANS-та PRIMARY KEY (book_id, reader_id) болмайды?
+     Бір оқырман бір кітапты бірнеше рет алуы мүмкін, сонда жұп
+     (book_id, reader_id) қайталанады. Сондықтан жеке loan_id керек.
+   --------------------------------------------------------------------- */
+
+
+/* ---------------------------------------------------------------------
+   Қайта іске қосу үшін бар кестелерді өшіру
+   --------------------------------------------------------------------- */
+BEGIN
+    FOR t IN (SELECT table_name FROM user_tables
+               WHERE table_name IN ('LOANS', 'READERS', 'BOOKS', 'AUTHORS'))
+    LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS';
+    END LOOP;
+END;
+/
+
+
+/* ---------------------------------------------------------------------
+   Ж2. CREATE TABLE (жауап)
+   --------------------------------------------------------------------- */
+CREATE TABLE authors (
+    author_id     NUMBER(6)       CONSTRAINT pk_authors PRIMARY KEY,
+    full_name     VARCHAR2(100)   CONSTRAINT nn_authors_name NOT NULL,
+    country       VARCHAR2(50)
+);
+
+CREATE TABLE books (
+    book_id       NUMBER(6)       CONSTRAINT pk_books PRIMARY KEY,
+    title         VARCHAR2(200)   CONSTRAINT nn_books_title NOT NULL,
+    author_id     NUMBER(6)       CONSTRAINT nn_books_author NOT NULL,
+    publish_year  NUMBER(4),
+    isbn          VARCHAR2(20),
+    copies        NUMBER(3)       DEFAULT 1 CONSTRAINT nn_books_copies NOT NULL,
+    CONSTRAINT uq_books_isbn   UNIQUE (isbn),
+    CONSTRAINT chk_books_year  CHECK (publish_year > 1450),
+    CONSTRAINT chk_books_copies CHECK (copies >= 0),
+    CONSTRAINT fk_books_author FOREIGN KEY (author_id)
+        REFERENCES authors (author_id)
+);
+
+CREATE TABLE readers (
+    reader_id     NUMBER(6)       CONSTRAINT pk_readers PRIMARY KEY,
+    full_name     VARCHAR2(100)   CONSTRAINT nn_readers_name NOT NULL,
+    phone         VARCHAR2(20),
+    reg_date      DATE            DEFAULT SYSDATE CONSTRAINT nn_readers_regdate NOT NULL,
+    CONSTRAINT uq_readers_phone UNIQUE (phone)
+);
+
+CREATE TABLE loans (
+    loan_id       NUMBER(8)       CONSTRAINT pk_loans PRIMARY KEY,
+    book_id       NUMBER(6)       CONSTRAINT nn_loans_book NOT NULL,
+    reader_id     NUMBER(6)       CONSTRAINT nn_loans_reader NOT NULL,
+    loan_date     DATE            DEFAULT SYSDATE CONSTRAINT nn_loans_date NOT NULL,
+    return_date   DATE,           -- NULL = кітап әлі қайтарылмаған
+    -- return_date NULL болса, шарт UNKNOWN болады, ал CHECK оны өткізеді
+    CONSTRAINT chk_loans_dates CHECK (return_date >= loan_date),
+    CONSTRAINT fk_loans_book   FOREIGN KEY (book_id)
+        REFERENCES books (book_id),
+    CONSTRAINT fk_loans_reader FOREIGN KEY (reader_id)
+        REFERENCES readers (reader_id)
+);
+
+
+/* ---------------------------------------------------------------------
+   Ж3. Қатесі бар кодтың түзетілген нұсқасы (жауап)
+   Табылуы керек 4 қате:
+     1) "PRIMARY KEY" кейін үтір жоқ
+     2) REFERENCES reader -> кесте аты READERS
+     3) CHECK ішінде SYSDATE қолдануға болмайды (ORA-02436)
+     4) соңғы бағаннан кейін артық үтір бар
+   Түзетілген нұсқасы жоғарыдағы LOANS кестесі.
+   --------------------------------------------------------------------- */
+
+
+/* ---------------------------------------------------------------------
+   Ж4. INSERT (жауап)
+   Рет: AUTHORS -> BOOKS -> READERS -> LOANS
+   --------------------------------------------------------------------- */
+INSERT INTO authors (author_id, full_name, country) VALUES (1, 'Abai Kunanbayev', 'Kazakhstan');
+INSERT INTO authors (author_id, full_name, country) VALUES (2, 'Mukhtar Auezov',  'Kazakhstan');
+INSERT INTO authors (author_id, full_name, country) VALUES (3, 'George Orwell',   'United Kingdom');
+
+INSERT INTO books (book_id, title, author_id, publish_year, isbn, copies)
+VALUES (1, 'Book of Words', 1, 1918, '978-000-0001', 3);
+INSERT INTO books (book_id, title, author_id, publish_year, isbn, copies)
+VALUES (2, 'Poems', 1, 1909, '978-000-0002', 1);
+INSERT INTO books (book_id, title, author_id, publish_year, isbn, copies)
+VALUES (3, 'The Path of Abai', 2, 1942, '978-000-0003', 2);
+INSERT INTO books (book_id, title, author_id, publish_year, isbn, copies)
+VALUES (4, 'Kokserek', 2, 1929, '978-000-0004', 1);
+-- copies көрсетілмеді -> DEFAULT 1 қойылады
+INSERT INTO books (book_id, title, author_id, publish_year, isbn)
+VALUES (5, '1984', 3, 1949, '978-000-0005');
+
+INSERT INTO readers (reader_id, full_name, phone, reg_date) VALUES (1, 'Aruzhan Bekova',     '+7 701 000 0001', DATE '2025-09-01');
+INSERT INTO readers (reader_id, full_name, phone, reg_date) VALUES (2, 'Timur Abdrakhmanov', '+7 702 000 0002', DATE '2025-09-03');
+INSERT INTO readers (reader_id, full_name, phone, reg_date) VALUES (3, 'Zarina Kairatova',   '+7 705 000 0003', DATE '2025-09-10');
+-- reg_date көрсетілмеді -> DEFAULT SYSDATE (бүгінгі күн), phone -> NULL
+INSERT INTO readers (reader_id, full_name) VALUES (4, 'Arman Bekzhanov');
+
+INSERT INTO loans (loan_id, book_id, reader_id, loan_date, return_date) VALUES (1, 1, 1, DATE '2025-09-05', DATE '2025-09-20');
+INSERT INTO loans (loan_id, book_id, reader_id, loan_date, return_date) VALUES (2, 5, 1, DATE '2025-10-01', NULL);
+INSERT INTO loans (loan_id, book_id, reader_id, loan_date, return_date) VALUES (3, 3, 2, DATE '2025-09-15', DATE '2025-10-10');
+INSERT INTO loans (loan_id, book_id, reader_id, loan_date, return_date) VALUES (4, 1, 2, DATE '2025-10-12', NULL);
+INSERT INTO loans (loan_id, book_id, reader_id, loan_date, return_date) VALUES (5, 5, 3, DATE '2025-10-20', DATE '2025-11-02');
+-- Aruzhan Book of Words кітабын екінші рет алды (1-жолды қараңыз)
+INSERT INTO loans (loan_id, book_id, reader_id, loan_date, return_date) VALUES (6, 1, 1, DATE '2025-11-01', NULL);
+
+COMMIT;
+
+-- Қате беруі тиіс екі INSERT (жауабы):
+--   author_id = 10 жоқ -> ORA-02291 (FOREIGN KEY, parent key not found)
+-- INSERT INTO books (book_id, title, author_id, publish_year, isbn) VALUES (6, 'Test', 10, 2000, '978-000-0099');
+--   қайтарған күн алған күннен ерте -> ORA-02290 (CHECK chk_loans_dates)
+-- INSERT INTO loans (loan_id, book_id, reader_id, loan_date, return_date) VALUES (7, 2, 3, DATE '2025-12-01', DATE '2025-11-01');
+
+
+/* ---------------------------------------------------------------------
+   Ж5. Сұраулар (жауап)
+   --------------------------------------------------------------------- */
+
+-- a) Барлық кітаптар: атауы мен жылы, ең жаңасынан бастап
+SELECT title, publish_year
+  FROM books
+ ORDER BY publish_year DESC;
+
+-- b) 1940 жылдан кейін шыққан кітаптар
+SELECT title, publish_year
+  FROM books
+ WHERE publish_year > 1940;
+
+-- c) Әр кітап және оның авторы
+SELECT b.title, a.full_name AS author
+  FROM books   b
+  JOIN authors a ON a.author_id = b.author_id;
+
+-- d) Әлі қайтарылмаған кітаптар: оқырман, кітап, алған күні
+SELECT r.full_name AS reader, b.title, l.loan_date
+  FROM loans   l
+  JOIN readers r ON r.reader_id = l.reader_id
+  JOIN books   b ON b.book_id   = l.book_id
+ WHERE l.return_date IS NULL
+ ORDER BY l.loan_date;
+
+-- e) Әр оқырман неше рет кітап алды (бір рет те алмағандары да 0-мен шығады)
+--    COUNT(l.loan_id) NULL-ды санамайды, ал COUNT(*) Arman үшін 1 берер еді
+SELECT r.full_name, COUNT(l.loan_id) AS loans_count
+  FROM readers r
+  LEFT JOIN loans l ON l.reader_id = r.reader_id
+ GROUP BY r.full_name
+ ORDER BY loans_count DESC;
+
+-- f) Бірде-бір рет алынбаған кітаптар
+SELECT b.title
+  FROM books b
+  LEFT JOIN loans l ON l.book_id = b.book_id
+ WHERE l.loan_id IS NULL;
+
+-- f) басқа тәсілмен (NOT EXISTS)
+SELECT b.title
+  FROM books b
+ WHERE NOT EXISTS (SELECT 1 FROM loans l WHERE l.book_id = b.book_id);
+
+-- g) Кемінде 2 кітабы бар авторлар
+SELECT a.full_name, COUNT(*) AS books_count
+  FROM authors a
+  JOIN books   b ON b.author_id = a.author_id
+ GROUP BY a.full_name
+HAVING COUNT(*) >= 2;
+
+/* Күтілетін нәтижелер:
+   b) The Path of Abai (1942), 1984 (1949)
+   d) Aruzhan Bekova - 1984; Timur Abdrakhmanov - Book of Words;
+      Aruzhan Bekova - Book of Words
+   e) Aruzhan 3, Timur 2, Zarina 1, Arman 0
+   f) Poems, Kokserek
+   g) Abai Kunanbayev 2, Mukhtar Auezov 2
+*/

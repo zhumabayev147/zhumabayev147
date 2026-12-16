@@ -9,7 +9,7 @@
    How to run:
      SQL Developer -> open a worksheet, paste the script, press F5
                       (Run Script), not Ctrl+Enter.
-     SQL*Plus      -> @lab1_script.txt
+     SQL*Plus      -> @example_online_store.txt
    ===================================================================== */
 
 
@@ -436,15 +436,26 @@ SELECT TO_CHAR(o.order_date, 'YYYY-MM')       AS month,
 -- Q17. UPDATE: order 22 was paid -> change its status, then check it
 UPDATE orders SET status = 'PAID' WHERE order_id = 22;
 SELECT order_id, status FROM orders WHERE order_id = 22;
-ROLLBACK;   -- undo the change, the data stays as it was inserted
+-- undo the change, the data stays as it was inserted
+ROLLBACK;
 
 
 /* =====================================================================
    PART 4. Checking the constraints (each statement must FAIL).
-   Remove "--" before a line to show the error to the teacher.
+   Remove "--" at the start of a statement line to show the error
+   to the teacher (the line above it explains the expected error).
    ===================================================================== */
--- INSERT INTO products VALUES (22, 'Test', 99, 1, 1000, 1);         -- ORA-02291: FK, category 99 does not exist
--- INSERT INTO products VALUES (22, 'Test',  1, 1, -50,  1);         -- ORA-02290: CHECK, price must be > 0
--- INSERT INTO customers VALUES (21, 'Test', 'User', 'aigerim.nurlanova@example.com', NULL, NULL, SYSDATE); -- ORA-00001: UNIQUE email
--- INSERT INTO orders VALUES (26, 1, 4, SYSDATE, 'LOST');            -- ORA-02290: CHECK, wrong status
--- DELETE FROM categories WHERE category_id = 1;                     -- ORA-02292: child records (products) exist
+-- Expected ORA-02291 (FK): category 99 does not exist
+-- INSERT INTO products VALUES (22, 'Test', 99, 1, 1000, 1);
+
+-- Expected ORA-02290 (CHECK): price must be > 0
+-- INSERT INTO products VALUES (22, 'Test', 1, 1, -50, 1);
+
+-- Expected ORA-00001 (UNIQUE): this email is already used
+-- INSERT INTO customers VALUES (21, 'Test', 'User', 'aigerim.nurlanova@example.com', NULL, NULL, SYSDATE);
+
+-- Expected ORA-02290 (CHECK): wrong status
+-- INSERT INTO orders VALUES (26, 1, 4, SYSDATE, 'LOST');
+
+-- Expected ORA-02292 (FK): this category still has products
+-- DELETE FROM categories WHERE category_id = 1;
