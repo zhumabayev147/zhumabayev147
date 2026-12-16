@@ -1,0 +1,360 @@
+/* =====================================================================
+   Lab 1 — жылдам жаттығулардың жауаптары (3_drills.md)
+   Алдымен өзіңіз таза қағазға жазыңыз, содан кейін ғана салыстырыңыз.
+   Файлды толығымен F5 (Run Script) арқылы іске қосуға болады.
+   Басындағы блок осы файлдағы аттас кестелерді өшіреді.
+   ===================================================================== */
+BEGIN
+    FOR t IN (SELECT table_name FROM user_tables
+               WHERE table_name IN ('EMP_PROJECTS', 'PROJECTS', 'EMPLOYEES', 'DEPARTMENTS',
+                                    'CATEGORIES', 'PASSPORTS', 'CITIZENS', 'MATCHES', 'TEAMS',
+                                    'ENROLLMENTS', 'STUDENTS', 'COURSES', 'STUDENT_GROUPS'))
+    LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS';
+    END LOOP;
+END;
+/
+
+
+/* =====================================================================
+   A. CREATE TABLE
+   ===================================================================== */
+
+-- A1. Бөлімдер
+CREATE TABLE departments (
+    dept_id     NUMBER(4)      CONSTRAINT pk_departments PRIMARY KEY,
+    dept_name   VARCHAR2(50)   CONSTRAINT nn_departments_name NOT NULL,
+    location    VARCHAR2(50),
+    CONSTRAINT uq_departments_name UNIQUE (dept_name)
+);
+
+-- A2. Қызметкерлер (1:N — FK "көп" жақта)
+--     DEFAULT әрқашан NOT NULL-дан БҰРЫН жазылады
+CREATE TABLE employees (
+    emp_id      NUMBER(6)      CONSTRAINT pk_employees PRIMARY KEY,
+    full_name   VARCHAR2(100)  CONSTRAINT nn_employees_name NOT NULL,
+    email       VARCHAR2(100),
+    salary      NUMBER(10,2),
+    hire_date   DATE           DEFAULT SYSDATE CONSTRAINT nn_employees_hire NOT NULL,
+    dept_id     NUMBER(4)      CONSTRAINT nn_employees_dept NOT NULL,
+    CONSTRAINT uq_employees_email  UNIQUE (email),
+    CONSTRAINT chk_employees_salary CHECK (salary > 0),
+    CONSTRAINT fk_employees_dept   FOREIGN KEY (dept_id)
+        REFERENCES departments (dept_id)
+);
+
+-- A3. Жобалар және M:N аралық кесте
+CREATE TABLE projects (
+    project_id    NUMBER(4)      CONSTRAINT pk_projects PRIMARY KEY,
+    project_name  VARCHAR2(100)  CONSTRAINT nn_projects_name NOT NULL,
+    start_date    DATE           CONSTRAINT nn_projects_start NOT NULL,
+    end_date      DATE,
+    CONSTRAINT chk_projects_dates CHECK (end_date >= start_date)
+);
+
+CREATE TABLE emp_projects (
+    emp_id      NUMBER(6),
+    project_id  NUMBER(4),
+    role        VARCHAR2(50)   CONSTRAINT nn_empproj_role NOT NULL,
+    hours       NUMBER(4),
+    CONSTRAINT pk_emp_projects PRIMARY KEY (emp_id, project_id),
+    CONSTRAINT chk_empproj_hours CHECK (hours > 0),
+    CONSTRAINT fk_empproj_emp FOREIGN KEY (emp_id)
+        REFERENCES employees (emp_id),
+    CONSTRAINT fk_empproj_project FOREIGN KEY (project_id)
+        REFERENCES projects (project_id) ON DELETE CASCADE
+);
+
+-- A4. Өзіне-өзі сілтейтін кесте (иерархия)
+CREATE TABLE categories (
+    category_id    NUMBER(4)      CONSTRAINT pk_categories PRIMARY KEY,
+    category_name  VARCHAR2(50)   CONSTRAINT nn_categories_name NOT NULL,
+    parent_id      NUMBER(4),
+    CONSTRAINT fk_categories_parent FOREIGN KEY (parent_id)
+        REFERENCES categories (category_id) ON DELETE SET NULL
+);
+
+-- A5. 1:1 байланыс = FK + UNIQUE
+CREATE TABLE citizens (
+    citizen_id  NUMBER(6)      CONSTRAINT pk_citizens PRIMARY KEY,
+    full_name   VARCHAR2(100)  CONSTRAINT nn_citizens_name NOT NULL,
+    iin         CHAR(12)       CONSTRAINT nn_citizens_iin NOT NULL,
+    CONSTRAINT uq_citizens_iin UNIQUE (iin)
+);
+
+CREATE TABLE passports (
+    passport_no  VARCHAR2(9)   CONSTRAINT pk_passports PRIMARY KEY,
+    citizen_id   NUMBER(6)     CONSTRAINT nn_passports_citizen NOT NULL,
+    issue_date   DATE          CONSTRAINT nn_passports_issue NOT NULL,
+    expiry_date  DATE          CONSTRAINT nn_passports_expiry NOT NULL,
+    CONSTRAINT uq_passports_citizen UNIQUE (citizen_id),
+    CONSTRAINT chk_passports_dates  CHECK (expiry_date > issue_date),
+    CONSTRAINT fk_passports_citizen FOREIGN KEY (citizen_id)
+        REFERENCES citizens (citizen_id)
+);
+
+-- A6. Бір кестеге екі FK (үй командасы және қонақ команда)
+CREATE TABLE teams (
+    team_id    NUMBER(4)      CONSTRAINT pk_teams PRIMARY KEY,
+    team_name  VARCHAR2(50)   CONSTRAINT nn_teams_name NOT NULL,
+    city       VARCHAR2(50),
+    CONSTRAINT uq_teams_name UNIQUE (team_name)
+);
+
+CREATE TABLE matches (
+    match_id      NUMBER(6)   CONSTRAINT pk_matches PRIMARY KEY,
+    home_team_id  NUMBER(4)   CONSTRAINT nn_matches_home NOT NULL,
+    away_team_id  NUMBER(4)   CONSTRAINT nn_matches_away NOT NULL,
+    match_date    DATE        CONSTRAINT nn_matches_date NOT NULL,
+    home_goals    NUMBER(2)   DEFAULT 0,
+    away_goals    NUMBER(2)   DEFAULT 0,
+    CONSTRAINT chk_matches_teams CHECK (home_team_id <> away_team_id),
+    CONSTRAINT chk_matches_goals CHECK (home_goals >= 0 AND away_goals >= 0),
+    CONSTRAINT fk_matches_home FOREIGN KEY (home_team_id) REFERENCES teams (team_id),
+    CONSTRAINT fk_matches_away FOREIGN KEY (away_team_id) REFERENCES teams (team_id)
+);
+
+
+/* =====================================================================
+   B. INSERT
+   ===================================================================== */
+
+-- B1. location көрсетілмеді, сондықтан NULL болады
+INSERT INTO departments (dept_id, dept_name, location) VALUES (1, 'IT', 'Almaty');
+INSERT INTO departments (dept_id, dept_name) VALUES (2, 'Finance');
+INSERT INTO departments (dept_id, dept_name, location) VALUES (3, 'Marketing', 'Astana');
+
+-- B2. email жоқ (NULL), hire_date көрсетілмеді (DEFAULT SYSDATE),
+--     аттағы апостроф екі рет жазылады, күн TO_DATE арқылы
+INSERT INTO employees (emp_id, full_name, email, salary, hire_date, dept_id)
+VALUES (1, 'Aigerim Nurlanova', 'aigerim@example.com', 650000, DATE '2023-02-01', 1);
+INSERT INTO employees (emp_id, full_name, email, salary, hire_date, dept_id)
+VALUES (2, 'Shon O''Connor', NULL, 540000, TO_DATE('15.09.2024', 'DD.MM.YYYY'), 1);
+INSERT INTO employees (emp_id, full_name, email, salary, dept_id)
+VALUES (3, 'Daniyar Seitkali', 'daniyar@example.com', 480000, 2);
+
+-- B3. Бір қызметкер (1) екі жобада
+INSERT INTO projects (project_id, project_name, start_date, end_date)
+VALUES (1, 'Mobile App', DATE '2025-01-10', NULL);
+INSERT INTO projects (project_id, project_name, start_date, end_date)
+VALUES (2, 'Website Redesign', DATE '2024-09-01', DATE '2025-03-01');
+INSERT INTO emp_projects (emp_id, project_id, role, hours) VALUES (1, 1, 'Team Lead', 120);
+INSERT INTO emp_projects (emp_id, project_id, role, hours) VALUES (1, 2, 'Developer', 80);
+INSERT INTO emp_projects (emp_id, project_id, role, hours) VALUES (2, 1, 'Developer', 150);
+
+-- B4. Алдымен ата-санат, содан кейін ішкі санаттар
+INSERT INTO categories (category_id, category_name, parent_id) VALUES (1, 'Electronics', NULL);
+INSERT INTO categories (category_id, category_name, parent_id) VALUES (2, 'Phones', 1);
+INSERT INTO categories (category_id, category_name, parent_id) VALUES (3, 'Laptops', 1);
+INSERT INTO categories (category_id, category_name, parent_id) VALUES (4, 'Books', NULL);
+
+-- B5. Азаматтар, паспорт, командалар, матчтар
+INSERT INTO citizens (citizen_id, full_name, iin) VALUES (1, 'Madina Sultanova', '050725600123');
+INSERT INTO citizens (citizen_id, full_name, iin) VALUES (2, 'Arman Bekzhanov',  '060120500456');
+INSERT INTO passports (passport_no, citizen_id, issue_date, expiry_date)
+VALUES ('N01234567', 1, DATE '2023-05-10', DATE '2033-05-10');
+
+INSERT INTO teams (team_id, team_name, city) VALUES (1, 'Kairat',  'Almaty');
+INSERT INTO teams (team_id, team_name, city) VALUES (2, 'Astana',  'Astana');
+INSERT INTO teams (team_id, team_name, city) VALUES (3, 'Tobol',   'Kostanay');
+INSERT INTO matches (match_id, home_team_id, away_team_id, match_date, home_goals, away_goals)
+VALUES (1, 1, 2, DATE '2026-04-12', 2, 1);
+INSERT INTO matches (match_id, home_team_id, away_team_id, match_date, home_goals, away_goals)
+VALUES (2, 3, 1, DATE '2026-04-19', 0, 0);
+
+COMMIT;
+
+/* B6. Қате беретін INSERT-тер (жауаптары):
+   a) dept_id = 5 бөлімі жоқ                -> ORA-02291 (FK)
+   b) salary = -1                            -> ORA-02290 (CHECK chk_employees_salary)
+   c) команда өзімен ойнайды (1 және 1)      -> ORA-02290 (CHECK chk_matches_teams)
+   d) 'IT' бөлімі бұрыннан бар                -> ORA-00001 (UNIQUE uq_departments_name)
+   e) 1-азаматтың паспорты бұрыннан бар      -> ORA-00001 (UNIQUE uq_passports_citizen)
+   Тексеру үшін "--" алып тастаңыз: */
+-- INSERT INTO employees (emp_id, full_name, salary, dept_id) VALUES (4, 'Test', 300000, 5);
+-- INSERT INTO employees (emp_id, full_name, salary, dept_id) VALUES (4, 'Test', -1, 1);
+-- INSERT INTO matches (match_id, home_team_id, away_team_id, match_date) VALUES (3, 1, 1, DATE '2026-05-01');
+-- INSERT INTO departments (dept_id, dept_name) VALUES (4, 'IT');
+-- INSERT INTO passports (passport_no, citizen_id, issue_date, expiry_date) VALUES ('N07654321', 1, DATE '2024-01-01', DATE '2034-01-01');
+
+
+/* =====================================================================
+   C. SELECT
+   C1–C10 нұсқаулықтағы университет базасында орындалады.
+   Төмендегі код сол базаны құрып, 4-студентті қосады.
+   ===================================================================== */
+CREATE TABLE student_groups (
+    group_id       NUMBER(4)      CONSTRAINT pk_groups PRIMARY KEY,
+    group_name     VARCHAR2(20)   CONSTRAINT nn_groups_name NOT NULL,
+    year_of_study  NUMBER(1),
+    CONSTRAINT uq_groups_name  UNIQUE (group_name),
+    CONSTRAINT chk_groups_year CHECK (year_of_study BETWEEN 1 AND 4)
+);
+CREATE TABLE students (
+    student_id   NUMBER(6)       CONSTRAINT pk_students PRIMARY KEY,
+    first_name   VARCHAR2(50)    CONSTRAINT nn_students_fname NOT NULL,
+    last_name    VARCHAR2(50)    CONSTRAINT nn_students_lname NOT NULL,
+    email        VARCHAR2(100),
+    birth_date   DATE,
+    group_id     NUMBER(4)       CONSTRAINT nn_students_group NOT NULL,
+    CONSTRAINT uq_students_email UNIQUE (email),
+    CONSTRAINT fk_students_group FOREIGN KEY (group_id)
+        REFERENCES student_groups (group_id)
+);
+CREATE TABLE courses (
+    course_id    NUMBER(4)       CONSTRAINT pk_courses PRIMARY KEY,
+    course_name  VARCHAR2(100)   CONSTRAINT nn_courses_name NOT NULL,
+    credits      NUMBER(2)       DEFAULT 5,
+    CONSTRAINT chk_courses_credits CHECK (credits > 0)
+);
+CREATE TABLE enrollments (
+    student_id   NUMBER(6),
+    course_id    NUMBER(4),
+    grade        NUMBER(3),
+    CONSTRAINT pk_enrollments PRIMARY KEY (student_id, course_id),
+    CONSTRAINT fk_enr_student FOREIGN KEY (student_id)
+        REFERENCES students (student_id) ON DELETE CASCADE,
+    CONSTRAINT fk_enr_course FOREIGN KEY (course_id)
+        REFERENCES courses (course_id),
+    CONSTRAINT chk_enr_grade CHECK (grade BETWEEN 0 AND 100)
+);
+INSERT INTO student_groups (group_id, group_name, year_of_study) VALUES (1, 'SE-2401', 2);
+INSERT INTO student_groups (group_id, group_name, year_of_study) VALUES (2, 'IT-2402', 2);
+INSERT INTO students (student_id, first_name, last_name, email, birth_date, group_id)
+VALUES (1, 'Aigerim', 'Nurlanova', 'aigerim@example.com', DATE '2005-03-14', 1);
+INSERT INTO students (student_id, first_name, last_name, email, birth_date, group_id)
+VALUES (2, 'Daniyar', 'Seitkali', 'daniyar@example.com', DATE '2004-11-02', 1);
+INSERT INTO students (student_id, first_name, last_name, email, birth_date, group_id)
+VALUES (3, 'Madina', 'Sultanova', NULL, TO_DATE('25.07.2005', 'DD.MM.YYYY'), 2);
+-- C бөліміне арналған қосымша студент: ешбір пәнге жазылмаған
+INSERT INTO students (student_id, first_name, last_name, email, birth_date, group_id)
+VALUES (4, 'Arman', 'Bekzhanov', NULL, DATE '2006-01-20', 2);
+INSERT INTO courses (course_id, course_name) VALUES (1, 'Database Systems');
+INSERT INTO courses (course_id, course_name, credits) VALUES (2, 'Algorithms', 6);
+INSERT INTO courses (course_id, course_name, credits) VALUES (3, 'Web Development', 4);
+INSERT INTO enrollments (student_id, course_id, grade) VALUES (1, 1, 95);
+INSERT INTO enrollments (student_id, course_id, grade) VALUES (1, 2, 88);
+INSERT INTO enrollments (student_id, course_id, grade) VALUES (2, 1, 72);
+INSERT INTO enrollments (student_id, course_id, grade) VALUES (3, 2, NULL);
+COMMIT;
+
+-- C1. 2005-01-01-ден кейін туған студенттер (Aigerim, Madina, Arman)
+SELECT first_name, last_name, birth_date
+  FROM students
+ WHERE birth_date > DATE '2005-01-01';
+
+-- C2. Толық аты бір бағанда, тегі бойынша сұрыпталған
+SELECT first_name || ' ' || last_name AS full_name
+  FROM students
+ ORDER BY last_name;
+
+-- C3. Кредиті 4 пен 5 аралығындағы пәндер (Database Systems, Web Development)
+SELECT course_name, credits
+  FROM courses
+ WHERE credits BETWEEN 4 AND 5;
+
+-- C4. Атауында 'Data' сөзі бар пәндер
+SELECT course_name
+  FROM courses
+ WHERE course_name LIKE '%Data%';
+
+-- C5. Кемінде 2 студенті бар топтар (SE-2401 2, IT-2402 2)
+SELECT g.group_name, COUNT(*) AS students_count
+  FROM student_groups g
+  JOIN students s ON s.group_id = g.group_id
+ GROUP BY g.group_name
+HAVING COUNT(*) >= 2;
+
+-- C6. Ең жоғары баға және оны алған студент (Aigerim, Database Systems, 95)
+SELECT s.first_name, c.course_name, e.grade
+  FROM enrollments e
+  JOIN students s ON s.student_id = e.student_id
+  JOIN courses  c ON c.course_id  = e.course_id
+ WHERE e.grade = (SELECT MAX(grade) FROM enrollments);
+
+-- C7. Ешбір пәнге жазылмаған студенттер (Arman)
+SELECT s.first_name, s.last_name
+  FROM students s
+  LEFT JOIN enrollments e ON e.student_id = s.student_id
+ WHERE e.student_id IS NULL;
+
+-- C8. Әр студенттің орташа бағасы, жоғарысынан бастап (Aigerim 91.5, Daniyar 72)
+SELECT s.first_name, ROUND(AVG(e.grade), 1) AS avg_grade
+  FROM students s
+  JOIN enrollments e ON e.student_id = s.student_id
+ WHERE e.grade IS NOT NULL
+ GROUP BY s.first_name
+ ORDER BY avg_grade DESC;
+
+-- C9. Әр пәнге жазылған студенттер саны, ешкім жазылмағаны 0-мен
+--     (Database Systems 2, Algorithms 2, Web Development 0)
+SELECT c.course_name, COUNT(e.student_id) AS students_count
+  FROM courses c
+  LEFT JOIN enrollments e ON e.course_id = c.course_id
+ GROUP BY c.course_name
+ ORDER BY students_count DESC;
+
+-- C10. SE-2401 тобынан 80-нен жоғары баға алған студенттер (Aigerim)
+--      DISTINCT: Aigerim-нің екі пәні бар, ол бір рет шықсын
+SELECT DISTINCT s.first_name, s.last_name
+  FROM students s
+  JOIN student_groups g ON g.group_id = s.group_id
+  JOIN enrollments   e ON e.student_id = s.student_id
+ WHERE g.group_name = 'SE-2401'
+   AND e.grade > 80;
+
+-- C11. Әр санат және оның ата-санаты (self join; ата-санаты жоқтары да шығады)
+SELECT c.category_name, p.category_name AS parent_name
+  FROM categories c
+  LEFT JOIN categories p ON p.category_id = c.parent_id
+ ORDER BY c.category_id;
+
+-- C12. Матчтар: бір кестені екі рет біріктіру (екі түрлі alias)
+SELECT m.match_date,
+       h.team_name AS home_team,
+       a.team_name AS away_team,
+       m.home_goals || ':' || m.away_goals AS score
+  FROM matches m
+  JOIN teams h ON h.team_id = m.home_team_id
+  JOIN teams a ON a.team_id = m.away_team_id
+ ORDER BY m.match_date;
+
+-- C13. Әр бөлімдегі қызметкерлер саны мен орташа жалақы, бос бөлім де 0-мен
+--      (IT 2 595000, Finance 1 480000, Marketing 0)
+SELECT d.dept_name,
+       COUNT(e.emp_id)         AS employees_count,
+       NVL(ROUND(AVG(e.salary)), 0) AS avg_salary
+  FROM departments d
+  LEFT JOIN employees e ON e.dept_id = d.dept_id
+ GROUP BY d.dept_name
+ ORDER BY employees_count DESC;
+
+
+/* =====================================================================
+   D. Қатені табу (жауаптары)
+   D1  ORDER — резервтелген сөз. Кестені orders деп атау керек.
+       21c: ORA-00903.
+   D2  VARCHAR2-нің ұзындығы жазылмаған: VARCHAR2(50). ORA-00906.
+   D3  Кестеде PRIMARY KEY біреу ғана болады. Құрама кілт кесте
+       деңгейінде жазылады: CONSTRAINT pk_t PRIMARY KEY (a, b). ORA-02260.
+   D4  DEFAULT NOT NULL-дан бұрын жазылуы керек:
+       hire_date DATE DEFAULT SYSDATE NOT NULL. 21c: ORA-00907.
+   D5  Қате шықпайды, бірақ нәтиже әрқашан бос: "= NULL" ешқашан
+       орындалмайды. Дұрысы: WHERE grade IS NULL.
+   D6  group_id топталмаған: GROUP BY group_id қосу керек. ORA-00937.
+   D7  Екі қате: мәтін "..." қос тырнақшада (ORA-00984) және күн
+       жай мәтін '2005-01-01' (ORA-01861). Дұрысы:
+       'ali@example.com', DATE '2005-01-01'.
+   D8  SELECT-тегі alias (name) WHERE-де көрінбейді. ORA-00904.
+       Дұрысы: WHERE first_name LIKE 'A%'.
+   D9  Агрегат функция WHERE-де болмайды. ORA-00934.
+       Дұрысы: ... GROUP BY c.course_name HAVING AVG(grade) > 80.
+   D10 Қате жоқ. REFERENCES-те баған көрсетілмесе, FK сол кестенің
+       PRIMARY KEY-іне сілтейді. Бірақ бағанды жазған түсініктірек.
+   D11 Үш қате: соңғы бағаннан кейін артық үтір (21c: ORA-00904);
+       CHECK ішінде SYSDATE (ORA-02436); FK сілтейтін кесте аты
+       қате: department -> departments (ORA-00942).
+   D12 ";" белгісінен кейін сол жолда комментарий тұр. SQL*Plus және
+       F5 скриптінде келесі команда қате береді (21c: ORA-00933).
+       Комментарийді бөлек жолға жазу керек.
+   ===================================================================== */

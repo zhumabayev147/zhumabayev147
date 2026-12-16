@@ -1,0 +1,197 @@
+/* =====================================================================
+   3-вариант: Кинотеатр (Cinema) — жауабы
+   6 кесте: GENRES, MOVIES, HALLS, SHOWTIMES, CUSTOMERS, TICKETS
+   Басындағы блок осы варианттың аттас кестелерін өшіреді.
+   ===================================================================== */
+BEGIN
+    FOR t IN (SELECT table_name FROM user_tables
+               WHERE table_name IN ('TICKETS', 'CUSTOMERS', 'SHOWTIMES',
+                                    'HALLS', 'MOVIES', 'GENRES'))
+    LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS';
+    END LOOP;
+END;
+/
+
+/* Байланыстар:
+   GENRES    1:N MOVIES
+   MOVIES    1:N SHOWTIMES   (сеанс = фильм + зал + уақыт)
+   HALLS     1:N SHOWTIMES
+   SHOWTIMES 1:N TICKETS
+   CUSTOMERS 1:N TICKETS     (customer_id NULL = кассадан тіркелусіз алынған)
+   Баға SHOWTIMES-те сақталады (сеанстың бағасы), TICKETS-те қайталанбайды.
+*/
+
+CREATE TABLE genres (
+    genre_id    NUMBER(3)      CONSTRAINT pk_genres PRIMARY KEY,
+    genre_name  VARCHAR2(30)   CONSTRAINT nn_genres_name NOT NULL,
+    CONSTRAINT uq_genres_name UNIQUE (genre_name)
+);
+
+CREATE TABLE movies (
+    movie_id      NUMBER(5)      CONSTRAINT pk_movies PRIMARY KEY,
+    title         VARCHAR2(100)  CONSTRAINT nn_movies_title NOT NULL,
+    genre_id      NUMBER(3)      CONSTRAINT nn_movies_genre NOT NULL,
+    duration_min  NUMBER(3)      CONSTRAINT nn_movies_duration NOT NULL,
+    release_year  NUMBER(4),
+    age_limit     NUMBER(2)      DEFAULT 0 CONSTRAINT nn_movies_age NOT NULL,
+    CONSTRAINT chk_movies_duration CHECK (duration_min > 0),
+    CONSTRAINT chk_movies_age      CHECK (age_limit IN (0, 6, 12, 16, 18)),
+    CONSTRAINT fk_movies_genre FOREIGN KEY (genre_id) REFERENCES genres (genre_id)
+);
+
+CREATE TABLE halls (
+    hall_id    NUMBER(3)      CONSTRAINT pk_halls PRIMARY KEY,
+    hall_name  VARCHAR2(30)   CONSTRAINT nn_halls_name NOT NULL,
+    capacity   NUMBER(3)      CONSTRAINT nn_halls_capacity NOT NULL,
+    CONSTRAINT uq_halls_name UNIQUE (hall_name),
+    CONSTRAINT chk_halls_capacity CHECK (capacity > 0)
+);
+
+CREATE TABLE showtimes (
+    showtime_id  NUMBER(6)      CONSTRAINT pk_showtimes PRIMARY KEY,
+    movie_id     NUMBER(5)      CONSTRAINT nn_showtimes_movie NOT NULL,
+    hall_id      NUMBER(3)      CONSTRAINT nn_showtimes_hall NOT NULL,
+    start_time   DATE           CONSTRAINT nn_showtimes_start NOT NULL,
+    price        NUMBER(8,2)    CONSTRAINT nn_showtimes_price NOT NULL,
+    CONSTRAINT chk_showtimes_price CHECK (price > 0),
+    -- бір залда бір уақытта екі сеанс болмайды
+    CONSTRAINT uq_showtimes_hall_time UNIQUE (hall_id, start_time),
+    CONSTRAINT fk_showtimes_movie FOREIGN KEY (movie_id) REFERENCES movies (movie_id),
+    CONSTRAINT fk_showtimes_hall  FOREIGN KEY (hall_id)  REFERENCES halls (hall_id)
+);
+
+CREATE TABLE customers (
+    customer_id  NUMBER(6)      CONSTRAINT pk_customers PRIMARY KEY,
+    full_name    VARCHAR2(100)  CONSTRAINT nn_customers_name NOT NULL,
+    phone        VARCHAR2(20),
+    email        VARCHAR2(100),
+    CONSTRAINT uq_customers_phone UNIQUE (phone),
+    CONSTRAINT uq_customers_email UNIQUE (email)
+);
+
+CREATE TABLE tickets (
+    ticket_id    NUMBER(8)     CONSTRAINT pk_tickets PRIMARY KEY,
+    showtime_id  NUMBER(6)     CONSTRAINT nn_tickets_showtime NOT NULL,
+    customer_id  NUMBER(6),
+    seat_no      VARCHAR2(4)   CONSTRAINT nn_tickets_seat NOT NULL,
+    -- бір сеанста бір орын екі рет сатылмайды
+    CONSTRAINT uq_tickets_seat UNIQUE (showtime_id, seat_no),
+    CONSTRAINT fk_tickets_showtime FOREIGN KEY (showtime_id)
+        REFERENCES showtimes (showtime_id) ON DELETE CASCADE,
+    CONSTRAINT fk_tickets_customer FOREIGN KEY (customer_id)
+        REFERENCES customers (customer_id) ON DELETE SET NULL
+);
+
+
+INSERT INTO genres (genre_id, genre_name) VALUES (1, 'Drama');
+INSERT INTO genres (genre_id, genre_name) VALUES (2, 'Comedy');
+INSERT INTO genres (genre_id, genre_name) VALUES (3, 'Animation');
+INSERT INTO genres (genre_id, genre_name) VALUES (4, 'Sci-Fi');
+INSERT INTO genres (genre_id, genre_name) VALUES (5, 'Horror');
+
+INSERT INTO movies (movie_id, title, genre_id, duration_min, release_year, age_limit) VALUES (1, 'Steppe Wind',    1, 118, 2025, 12);
+INSERT INTO movies (movie_id, title, genre_id, duration_min, release_year, age_limit) VALUES (2, 'The Last Nomad', 1, 132, 2024, 16);
+INSERT INTO movies (movie_id, title, genre_id, duration_min, release_year, age_limit) VALUES (3, 'Almaty Nights',  2,  95, 2025, 12);
+-- age_limit көрсетілмеді, сондықтан DEFAULT 0
+INSERT INTO movies (movie_id, title, genre_id, duration_min, release_year) VALUES (4, 'Little Falcon', 3, 88, 2026);
+INSERT INTO movies (movie_id, title, genre_id, duration_min, release_year, age_limit) VALUES (5, 'Orbit 9',        4, 141, 2026, 16);
+INSERT INTO movies (movie_id, title, genre_id, duration_min, release_year, age_limit) VALUES (6, 'Silent Valley',  1, 104, 2023, 18);
+
+INSERT INTO halls (hall_id, hall_name, capacity) VALUES (1, 'Hall 1',   120);
+INSERT INTO halls (hall_id, hall_name, capacity) VALUES (2, 'Hall 2',    80);
+INSERT INTO halls (hall_id, hall_name, capacity) VALUES (3, 'VIP Hall',  30);
+
+INSERT INTO showtimes (showtime_id, movie_id, hall_id, start_time, price) VALUES (1, 1, 1, TO_DATE('2026-03-08 12:00', 'YYYY-MM-DD HH24:MI'), 2500);
+INSERT INTO showtimes (showtime_id, movie_id, hall_id, start_time, price) VALUES (2, 1, 1, TO_DATE('2026-03-08 18:00', 'YYYY-MM-DD HH24:MI'), 3500);
+INSERT INTO showtimes (showtime_id, movie_id, hall_id, start_time, price) VALUES (3, 3, 2, TO_DATE('2026-03-08 15:00', 'YYYY-MM-DD HH24:MI'), 2500);
+INSERT INTO showtimes (showtime_id, movie_id, hall_id, start_time, price) VALUES (4, 4, 2, TO_DATE('2026-03-08 11:00', 'YYYY-MM-DD HH24:MI'), 2000);
+INSERT INTO showtimes (showtime_id, movie_id, hall_id, start_time, price) VALUES (5, 5, 3, TO_DATE('2026-03-08 20:00', 'YYYY-MM-DD HH24:MI'), 6000);
+INSERT INTO showtimes (showtime_id, movie_id, hall_id, start_time, price) VALUES (6, 2, 1, TO_DATE('2026-03-09 19:00', 'YYYY-MM-DD HH24:MI'), 3500);
+INSERT INTO showtimes (showtime_id, movie_id, hall_id, start_time, price) VALUES (7, 5, 1, TO_DATE('2026-03-09 21:30', 'YYYY-MM-DD HH24:MI'), 3500);
+
+INSERT INTO customers (customer_id, full_name, phone, email) VALUES (1, 'Aruzhan Bekova',     '+7 701 300 0001', 'aruzhan@example.com');
+INSERT INTO customers (customer_id, full_name, phone, email) VALUES (2, 'Timur Abdrakhmanov', '+7 701 300 0002', NULL);
+INSERT INTO customers (customer_id, full_name, phone, email) VALUES (3, 'Zarina Kairatova',   '+7 701 300 0003', 'zarina@example.com');
+INSERT INTO customers (customer_id, full_name, phone, email) VALUES (4, 'Arman Bekzhanov',    NULL,              'arman@example.com');
+INSERT INTO customers (customer_id, full_name, phone, email) VALUES (5, 'Asel Mukhamedova',   '+7 701 300 0005', NULL);
+
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 1, 1, 1,    'A5');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 2, 1, 2,    'A6');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 3, 2, 1,    'D10');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 4, 3, 3,    'B3');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 5, 4, NULL, 'C1');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 6, 4, 4,    'C2');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 7, 5, 2,    'V1');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 8, 5, 3,    'V2');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES ( 9, 6, 1,    'E7');
+INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES (10, 7, NULL, 'F4');
+
+COMMIT;
+
+/* Қате беретін INSERT-тер:
+   age_limit = 14 тізімде жоқ         -> ORA-02290 (CHECK chk_movies_age)
+   1-сеанста A5 орны сатылған          -> ORA-00001 (UNIQUE uq_tickets_seat) */
+-- INSERT INTO movies (movie_id, title, genre_id, duration_min, age_limit) VALUES (7, 'Test', 1, 90, 14);
+-- INSERT INTO tickets (ticket_id, showtime_id, customer_id, seat_no) VALUES (11, 1, 5, 'A5');
+
+
+-- Q1. 16+ фильмдер, атауы бойынша (Orbit 9, Silent Valley, The Last Nomad)
+SELECT title, age_limit
+  FROM movies
+ WHERE age_limit >= 16
+ ORDER BY title;
+
+-- Q2. 2026-03-08 күнгі кесте: уақыты, фильм, зал, баға
+--     TRUNC(күн) уақытты 00:00-ге түсіреді, сонда тек күнді салыстыруға болады
+SELECT TO_CHAR(s.start_time, 'HH24:MI') AS start_at,
+       m.title, h.hall_name, s.price
+  FROM showtimes s
+  JOIN movies m ON m.movie_id = s.movie_id
+  JOIN halls  h ON h.hall_id  = s.hall_id
+ WHERE TRUNC(s.start_time) = DATE '2026-03-08'
+ ORDER BY s.start_time;
+
+-- Q3. Әр фильмге сатылған билет саны, сеансы жоқ фильм де 0-мен
+--     (Orbit 9 3, Steppe Wind 3, Little Falcon 2, Almaty Nights 1,
+--      The Last Nomad 1, Silent Valley 0)
+SELECT m.title, COUNT(t.ticket_id) AS tickets_sold
+  FROM movies m
+  LEFT JOIN showtimes s ON s.movie_id    = m.movie_id
+  LEFT JOIN tickets   t ON t.showtime_id = s.showtime_id
+ GROUP BY m.title
+ ORDER BY tickets_sold DESC, m.title;
+
+-- Q4. Әр жанрдың табысы (4 кесте біріктіріледі)
+--     (Sci-Fi 15500, Drama 12000, Animation 4000, Comedy 2500)
+SELECT g.genre_name, SUM(s.price) AS revenue
+  FROM genres g
+  JOIN movies    m ON m.genre_id    = g.genre_id
+  JOIN showtimes s ON s.movie_id    = m.movie_id
+  JOIN tickets   t ON t.showtime_id = s.showtime_id
+ GROUP BY g.genre_name
+ ORDER BY revenue DESC;
+
+-- Q5. 1-ден көп билет алған клиенттер (Aruzhan 3, Timur 2, Zarina 2)
+SELECT c.full_name, COUNT(*) AS tickets_count
+  FROM customers c
+  JOIN tickets t ON t.customer_id = c.customer_id
+ GROUP BY c.full_name
+HAVING COUNT(*) > 1
+ ORDER BY tickets_count DESC;
+
+-- Q6. Әр сеанстағы бос орын саны = зал сыйымдылығы - сатылған билет
+SELECT s.showtime_id, m.title,
+       TO_CHAR(s.start_time, 'DD.MM HH24:MI') AS start_at,
+       h.capacity - COUNT(t.ticket_id)       AS free_seats
+  FROM showtimes s
+  JOIN movies m ON m.movie_id = s.movie_id
+  JOIN halls  h ON h.hall_id  = s.hall_id
+  LEFT JOIN tickets t ON t.showtime_id = s.showtime_id
+ GROUP BY s.showtime_id, m.title, s.start_time, h.capacity
+ ORDER BY s.start_time;
+
+-- Q7. Бірде-бір рет көрсетілмеген фильмдер (Silent Valley)
+SELECT m.title
+  FROM movies m
+ WHERE NOT EXISTS (SELECT 1 FROM showtimes s WHERE s.movie_id = m.movie_id);

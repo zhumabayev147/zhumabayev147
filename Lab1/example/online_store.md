@@ -1,10 +1,10 @@
 # Lab 1 — толық үлгі: Онлайн-дүкен (Online Store)
 
 **Файлдар:**
-- [`example_online_store.txt`](example_online_store.txt) — Oracle SQL скриптінің толық нұсқасы.
-- `example_online_store.md` — осы түсіндірме. Бұл — толық үлгі. Алдымен [нұсқаулықты](README.md) оқып, өз кодыңызды жазыңыз.
+- [`online_store.txt`](online_store.txt) — Oracle SQL скриптінің толық нұсқасы.
+- `online_store.md` — осы түсіндірме. Бұл — толық үлгі. Алдымен [нұсқаулықты](../1_tutorial.md) оқып, өз кодыңызды жазыңыз.
 
-Скрипт **Oracle Database 26ai Free (23.26)**-да тексерілді: барлық кестелер құрылады, 130 жол енгізіледі, 17 сұрау қатесіз орындалады. Скриптті қайта-қайта іске қосуға болады.
+Скрипт **Oracle 21c XE** және **Oracle 26ai Free (23.26)** нұсқаларында тексерілді: барлық кестелер құрылады, 130 жол енгізіледі, 17 сұрау қатесіз орындалады. Скриптті қайта-қайта іске қосуға болады.
 
 ---
 
@@ -17,7 +17,7 @@
 | CREATE TABLE, дұрыс типтер, шектеулер | PRIMARY KEY, FOREIGN KEY, NOT NULL, UNIQUE, CHECK, DEFAULT |
 | Негізгі кестелерде кемінде 20 жол, өзара байланысқан | PRODUCTS — 21, CUSTOMERS — 20, ORDERS — 25, ORDER_ITEMS — 42 |
 | Қарапайым сұраулармен көрсету | 17 сұрау (Q0–Q17) + шектеулерді тексеру |
-| Скриптті txt-ке сақтау | `example_online_store.txt` |
+| Скриптті txt-ке сақтау | `online_store.txt` |
 
 ---
 
@@ -170,10 +170,10 @@ PRODUCTS-та `category_name` сақтамаймыз: `product_id → category_i
 
 **Oracle SQL Developer:**
 1. Пайдаланушымен қосылыңыз (connection).
-2. `example_online_store.txt` мазмұнын worksheet-ке көшіріп қойыңыз.
+2. `online_store.txt` мазмұнын worksheet-ке көшіріп қойыңыз.
 3. **F5** (*Run Script*) басыңыз. Ctrl+Enter тек бір сұрауды орындайды.
 
-**SQL\*Plus:** `@жол/example_online_store.txt`
+**SQL\*Plus:** `@жол/online_store.txt`
 
 **Oracle Live SQL (livesql.oracle.com):** скриптті SQL Worksheet-ке қойып, *Run* басыңыз.
 

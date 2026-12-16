@@ -1,0 +1,199 @@
+/* =====================================================================
+   1-вариант: Аурухана (Hospital) — жауабы
+   6 кесте: DEPARTMENTS, DOCTORS, PATIENTS, APPOINTMENTS,
+            MEDICINES, PRESCRIPTIONS
+   Басындағы блок осы варианттың аттас кестелерін өшіреді.
+   ===================================================================== */
+BEGIN
+    FOR t IN (SELECT table_name FROM user_tables
+               WHERE table_name IN ('PRESCRIPTIONS', 'MEDICINES', 'APPOINTMENTS',
+                                    'PATIENTS', 'DOCTORS', 'DEPARTMENTS'))
+    LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS';
+    END LOOP;
+END;
+/
+
+/* Байланыстар:
+   DEPARTMENTS  1:N DOCTORS
+   DOCTORS      1:N APPOINTMENTS
+   PATIENTS     1:N APPOINTMENTS   (DOCTORS M:N PATIENTS қабылдау арқылы)
+   APPOINTMENTS M:N MEDICINES      -> аралық кесте PRESCRIPTIONS
+*/
+
+CREATE TABLE departments (
+    dept_id     NUMBER(4)      CONSTRAINT pk_departments PRIMARY KEY,
+    dept_name   VARCHAR2(50)   CONSTRAINT nn_departments_name NOT NULL,
+    floor_no    NUMBER(2),
+    CONSTRAINT uq_departments_name UNIQUE (dept_name),
+    CONSTRAINT chk_departments_floor CHECK (floor_no BETWEEN 1 AND 20)
+);
+
+CREATE TABLE doctors (
+    doctor_id   NUMBER(5)      CONSTRAINT pk_doctors PRIMARY KEY,
+    full_name   VARCHAR2(100)  CONSTRAINT nn_doctors_name NOT NULL,
+    specialty   VARCHAR2(50)   CONSTRAINT nn_doctors_specialty NOT NULL,
+    phone       VARCHAR2(20),
+    salary      NUMBER(10,2),
+    dept_id     NUMBER(4)      CONSTRAINT nn_doctors_dept NOT NULL,
+    CONSTRAINT uq_doctors_phone  UNIQUE (phone),
+    CONSTRAINT chk_doctors_salary CHECK (salary > 0),
+    CONSTRAINT fk_doctors_dept   FOREIGN KEY (dept_id)
+        REFERENCES departments (dept_id)
+);
+
+CREATE TABLE patients (
+    patient_id  NUMBER(6)      CONSTRAINT pk_patients PRIMARY KEY,
+    full_name   VARCHAR2(100)  CONSTRAINT nn_patients_name NOT NULL,
+    birth_date  DATE           CONSTRAINT nn_patients_birth NOT NULL,
+    gender      CHAR(1),
+    iin         CHAR(12)       CONSTRAINT nn_patients_iin NOT NULL,
+    phone       VARCHAR2(20),
+    CONSTRAINT uq_patients_iin    UNIQUE (iin),
+    CONSTRAINT chk_patients_gender CHECK (gender IN ('M', 'F'))
+);
+
+CREATE TABLE appointments (
+    appt_id     NUMBER(8)      CONSTRAINT pk_appointments PRIMARY KEY,
+    doctor_id   NUMBER(5)      CONSTRAINT nn_appt_doctor NOT NULL,
+    patient_id  NUMBER(6)      CONSTRAINT nn_appt_patient NOT NULL,
+    appt_date   DATE           CONSTRAINT nn_appt_date NOT NULL,
+    status      VARCHAR2(10)   DEFAULT 'SCHEDULED' CONSTRAINT nn_appt_status NOT NULL,
+    diagnosis   VARCHAR2(200),
+    fee         NUMBER(10,2),
+    CONSTRAINT chk_appt_status CHECK (status IN ('SCHEDULED', 'DONE', 'CANCELLED')),
+    CONSTRAINT chk_appt_fee    CHECK (fee >= 0),
+    CONSTRAINT fk_appt_doctor  FOREIGN KEY (doctor_id)  REFERENCES doctors (doctor_id),
+    CONSTRAINT fk_appt_patient FOREIGN KEY (patient_id) REFERENCES patients (patient_id)
+);
+
+CREATE TABLE medicines (
+    medicine_id    NUMBER(5)      CONSTRAINT pk_medicines PRIMARY KEY,
+    medicine_name  VARCHAR2(100)  CONSTRAINT nn_medicines_name NOT NULL,
+    price          NUMBER(8,2)    CONSTRAINT nn_medicines_price NOT NULL,
+    CONSTRAINT uq_medicines_name  UNIQUE (medicine_name),
+    CONSTRAINT chk_medicines_price CHECK (price > 0)
+);
+
+CREATE TABLE prescriptions (
+    appt_id      NUMBER(8),
+    medicine_id  NUMBER(5),
+    dosage       VARCHAR2(50)   CONSTRAINT nn_presc_dosage NOT NULL,
+    days         NUMBER(3),
+    CONSTRAINT pk_prescriptions PRIMARY KEY (appt_id, medicine_id),
+    CONSTRAINT chk_presc_days CHECK (days > 0),
+    CONSTRAINT fk_presc_appt FOREIGN KEY (appt_id)
+        REFERENCES appointments (appt_id) ON DELETE CASCADE,
+    CONSTRAINT fk_presc_medicine FOREIGN KEY (medicine_id)
+        REFERENCES medicines (medicine_id)
+);
+
+
+-- INSERT: ата-кестелер бірінші
+INSERT INTO departments (dept_id, dept_name, floor_no) VALUES (1, 'Cardiology', 3);
+INSERT INTO departments (dept_id, dept_name, floor_no) VALUES (2, 'Neurology',  4);
+INSERT INTO departments (dept_id, dept_name, floor_no) VALUES (3, 'Pediatrics', 2);
+INSERT INTO departments (dept_id, dept_name, floor_no) VALUES (4, 'Surgery',    5);
+
+INSERT INTO doctors (doctor_id, full_name, specialty, phone, salary, dept_id) VALUES (1, 'Serik Abenov',        'Cardiologist', '+7 701 200 0001', 750000, 1);
+INSERT INTO doctors (doctor_id, full_name, specialty, phone, salary, dept_id) VALUES (2, 'Aliya Zhumabekova',   'Cardiologist', '+7 701 200 0002', 700000, 1);
+INSERT INTO doctors (doctor_id, full_name, specialty, phone, salary, dept_id) VALUES (3, 'Kanat Ospanov',       'Neurologist',  '+7 701 200 0003', 720000, 2);
+INSERT INTO doctors (doctor_id, full_name, specialty, phone, salary, dept_id) VALUES (4, 'Dinara Kenzhebayeva', 'Pediatrician', '+7 701 200 0004', 650000, 3);
+INSERT INTO doctors (doctor_id, full_name, specialty, phone, salary, dept_id) VALUES (5, 'Azamat Rakhimov',     'Surgeon',      '+7 701 200 0005', 900000, 4);
+
+INSERT INTO patients (patient_id, full_name, birth_date, gender, iin) VALUES (1, 'Yerlan Duisenov',     DATE '1958-04-12', 'M', '580412300111');
+INSERT INTO patients (patient_id, full_name, birth_date, gender, iin) VALUES (2, 'Gaukhar Temirbekova', DATE '1990-09-30', 'F', '900930400222');
+INSERT INTO patients (patient_id, full_name, birth_date, gender, iin) VALUES (3, 'Timur Abdrakhmanov',  DATE '2015-02-14', 'M', '150214500333');
+INSERT INTO patients (patient_id, full_name, birth_date, gender, iin) VALUES (4, 'Saule Ibraeva',       DATE '1962-11-05', 'F', '621105400444');
+INSERT INTO patients (patient_id, full_name, birth_date, gender, iin) VALUES (5, 'Rustem Nurpeisov',    DATE '1985-07-21', 'M', '850721300555');
+INSERT INTO patients (patient_id, full_name, birth_date, gender, iin) VALUES (6, 'Akbota Serikova',     DATE '2001-01-17', 'F', '010117600666');
+
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, status, diagnosis, fee) VALUES (1, 1, 1, DATE '2026-03-02', 'DONE', 'Hypertension', 15000);
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, status, diagnosis, fee) VALUES (2, 1, 4, DATE '2026-03-03', 'DONE', 'Arrhythmia', 15000);
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, status, diagnosis, fee) VALUES (3, 2, 1, DATE '2026-03-10', 'DONE', 'Hypertension, control visit', 12000);
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, status, diagnosis, fee) VALUES (4, 3, 2, DATE '2026-03-11', 'DONE', 'Migraine', 14000);
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, status, diagnosis, fee) VALUES (5, 4, 3, DATE '2026-03-12', 'DONE', 'Flu', 10000);
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, status, diagnosis, fee) VALUES (6, 3, 5, DATE '2026-03-15', 'CANCELLED', NULL, 0);
+-- status көрсетілмеді, сондықтан DEFAULT 'SCHEDULED' қойылады
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, fee) VALUES (7, 2, 4, DATE '2026-03-20', 12000);
+INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date, fee) VALUES (8, 4, 3, DATE '2026-03-21', 10000);
+
+INSERT INTO medicines (medicine_id, medicine_name, price) VALUES (1, 'Aspirin',     1200);
+INSERT INTO medicines (medicine_id, medicine_name, price) VALUES (2, 'Lisinopril',  3500);
+INSERT INTO medicines (medicine_id, medicine_name, price) VALUES (3, 'Paracetamol',  900);
+INSERT INTO medicines (medicine_id, medicine_name, price) VALUES (4, 'Sumatriptan', 5200);
+INSERT INTO medicines (medicine_id, medicine_name, price) VALUES (5, 'Amiodarone',  6400);
+
+INSERT INTO prescriptions (appt_id, medicine_id, dosage, days) VALUES (1, 2, '10 mg once a day', 30);
+INSERT INTO prescriptions (appt_id, medicine_id, dosage, days) VALUES (1, 1, '75 mg once a day', 30);
+INSERT INTO prescriptions (appt_id, medicine_id, dosage, days) VALUES (2, 5, '200 mg twice a day', 14);
+INSERT INTO prescriptions (appt_id, medicine_id, dosage, days) VALUES (3, 2, '10 mg once a day', 30);
+INSERT INTO prescriptions (appt_id, medicine_id, dosage, days) VALUES (4, 4, '50 mg when needed', 10);
+INSERT INTO prescriptions (appt_id, medicine_id, dosage, days) VALUES (5, 3, '500 mg three times a day', 5);
+
+COMMIT;
+
+/* Қате беретін INSERT-тер:
+   gender = 'X'  -> ORA-02290 (CHECK chk_patients_gender)
+   doctor_id = 9 -> ORA-02291 (FK fk_appt_doctor) */
+-- INSERT INTO patients (patient_id, full_name, birth_date, gender, iin) VALUES (7, 'Test', DATE '2000-01-01', 'X', '000101000777');
+-- INSERT INTO appointments (appt_id, doctor_id, patient_id, appt_date) VALUES (9, 9, 1, DATE '2026-04-01');
+
+
+-- Q1. Cardiology бөлімінің дәрігерлері, аты бойынша
+--     (Aliya Zhumabekova, Serik Abenov)
+SELECT d.full_name, d.specialty
+  FROM doctors d
+  JOIN departments dep ON dep.dept_id = d.dept_id
+ WHERE dep.dept_name = 'Cardiology'
+ ORDER BY d.full_name;
+
+-- Q2. Әр қабылдау: күні, пациент, дәрігер, мәртебесі
+SELECT a.appt_date, p.full_name AS patient, d.full_name AS doctor, a.status
+  FROM appointments a
+  JOIN patients p ON p.patient_id = a.patient_id
+  JOIN doctors  d ON d.doctor_id  = a.doctor_id
+ ORDER BY a.appt_date;
+
+-- Q3. Әр дәрігердің қабылдау саны (CANCELLED есептелмейді), қабылдауы жоқтар 0-мен
+--     МАҢЫЗДЫ: status шарты ON ішінде. WHERE-ге жазсаңыз, LEFT JOIN-нан
+--     NULL болып шыққан жол (Azamat) сүзіліп қалады.
+--     (Serik 2, Aliya 2, Dinara 2, Kanat 1, Azamat 0)
+SELECT d.full_name, COUNT(a.appt_id) AS appointments_count
+  FROM doctors d
+  LEFT JOIN appointments a ON a.doctor_id = d.doctor_id
+                          AND a.status <> 'CANCELLED'
+ GROUP BY d.full_name
+ ORDER BY appointments_count DESC, d.full_name;
+
+-- Q4. Әр бөлімнің DONE қабылдаулардан табысы, 12000-нан көптері
+--     (Cardiology 42000, Neurology 14000)
+SELECT dep.dept_name, SUM(a.fee) AS income
+  FROM departments dep
+  JOIN doctors      d ON d.dept_id   = dep.dept_id
+  JOIN appointments a ON a.doctor_id = d.doctor_id
+ WHERE a.status = 'DONE'
+ GROUP BY dep.dept_name
+HAVING SUM(a.fee) > 12000
+ ORDER BY income DESC;
+
+-- Q5. Қабылдауға бірде-бір рет жазылмаған пациенттер (Akbota Serikova)
+SELECT p.full_name
+  FROM patients p
+  LEFT JOIN appointments a ON a.patient_id = p.patient_id
+ WHERE a.appt_id IS NULL;
+
+-- Q6. 60 жастан асқан пациенттер және олардың жасы
+--     (Yerlan Duisenov, Saule Ibraeva)
+SELECT full_name,
+       TRUNC(MONTHS_BETWEEN(SYSDATE, birth_date) / 12) AS age
+  FROM patients
+ WHERE MONTHS_BETWEEN(SYSDATE, birth_date) / 12 > 60;
+
+-- Q7. Әр дәрінің неше рет жазылғаны, жазылмағандары да 0-мен
+--     (Lisinopril 2, қалғандары 1)
+SELECT m.medicine_name, COUNT(pr.appt_id) AS times_prescribed
+  FROM medicines m
+  LEFT JOIN prescriptions pr ON pr.medicine_id = m.medicine_id
+ GROUP BY m.medicine_name
+ ORDER BY times_prescribed DESC, m.medicine_name;

@@ -1,0 +1,185 @@
+/* =====================================================================
+   2-вариант: Әуекомпания (Airline) — жауабы
+   5 кесте: AIRPORTS, AIRCRAFTS, FLIGHTS, PASSENGERS, TICKETS
+   Басындағы блок осы варианттың аттас кестелерін өшіреді.
+   ===================================================================== */
+BEGIN
+    FOR t IN (SELECT table_name FROM user_tables
+               WHERE table_name IN ('TICKETS', 'PASSENGERS', 'FLIGHTS',
+                                    'AIRCRAFTS', 'AIRPORTS'))
+    LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS';
+    END LOOP;
+END;
+/
+
+/* Байланыстар:
+   AIRPORTS   1:N FLIGHTS  (ЕКІ рет: ұшатын әуежай және қонатын әуежай)
+   AIRCRAFTS  1:N FLIGHTS
+   FLIGHTS    M:N PASSENGERS -> аралық кесте TICKETS
+   Ерекшеліктері:
+   - PK мәтін болуы мүмкін: airport_code CHAR(3) ('ALA', 'NQZ')
+   - бір кестеге екі FK: from_airport, to_airport
+   - құрама UNIQUE: бір рейсте бір орын екі рет сатылмайды
+*/
+
+CREATE TABLE airports (
+    airport_code  CHAR(3)        CONSTRAINT pk_airports PRIMARY KEY,
+    airport_name  VARCHAR2(100)  CONSTRAINT nn_airports_name NOT NULL,
+    city          VARCHAR2(50)   CONSTRAINT nn_airports_city NOT NULL,
+    country       VARCHAR2(50)   CONSTRAINT nn_airports_country NOT NULL
+);
+
+CREATE TABLE aircrafts (
+    aircraft_id  NUMBER(4)      CONSTRAINT pk_aircrafts PRIMARY KEY,
+    model        VARCHAR2(50)   CONSTRAINT nn_aircrafts_model NOT NULL,
+    seats        NUMBER(3)      CONSTRAINT nn_aircrafts_seats NOT NULL,
+    CONSTRAINT chk_aircrafts_seats CHECK (seats > 0)
+);
+
+CREATE TABLE flights (
+    flight_id       NUMBER(6)     CONSTRAINT pk_flights PRIMARY KEY,
+    flight_no       VARCHAR2(8)   CONSTRAINT nn_flights_no NOT NULL,
+    from_airport    CHAR(3)       CONSTRAINT nn_flights_from NOT NULL,
+    to_airport      CHAR(3)       CONSTRAINT nn_flights_to NOT NULL,
+    departure_time  DATE          CONSTRAINT nn_flights_dep NOT NULL,
+    arrival_time    DATE          CONSTRAINT nn_flights_arr NOT NULL,
+    aircraft_id     NUMBER(4)     CONSTRAINT nn_flights_aircraft NOT NULL,
+    CONSTRAINT chk_flights_route CHECK (from_airport <> to_airport),
+    CONSTRAINT chk_flights_time  CHECK (arrival_time > departure_time),
+    CONSTRAINT fk_flights_from FOREIGN KEY (from_airport) REFERENCES airports (airport_code),
+    CONSTRAINT fk_flights_to   FOREIGN KEY (to_airport)   REFERENCES airports (airport_code),
+    CONSTRAINT fk_flights_aircraft FOREIGN KEY (aircraft_id) REFERENCES aircrafts (aircraft_id)
+);
+
+CREATE TABLE passengers (
+    passenger_id  NUMBER(6)      CONSTRAINT pk_passengers PRIMARY KEY,
+    full_name     VARCHAR2(100)  CONSTRAINT nn_passengers_name NOT NULL,
+    passport_no   VARCHAR2(9)    CONSTRAINT nn_passengers_passport NOT NULL,
+    birth_date    DATE,
+    CONSTRAINT uq_passengers_passport UNIQUE (passport_no)
+);
+
+CREATE TABLE tickets (
+    ticket_id     NUMBER(8)      CONSTRAINT pk_tickets PRIMARY KEY,
+    flight_id     NUMBER(6)      CONSTRAINT nn_tickets_flight NOT NULL,
+    passenger_id  NUMBER(6)      CONSTRAINT nn_tickets_passenger NOT NULL,
+    seat_no       VARCHAR2(4)    CONSTRAINT nn_tickets_seat NOT NULL,
+    travel_class  VARCHAR2(10)   DEFAULT 'ECONOMY' CONSTRAINT nn_tickets_class NOT NULL,
+    price         NUMBER(10,2)   CONSTRAINT nn_tickets_price NOT NULL,
+    CONSTRAINT chk_tickets_class CHECK (travel_class IN ('ECONOMY', 'BUSINESS')),
+    CONSTRAINT chk_tickets_price CHECK (price > 0),
+    CONSTRAINT uq_tickets_seat      UNIQUE (flight_id, seat_no),
+    CONSTRAINT uq_tickets_passenger UNIQUE (flight_id, passenger_id),
+    CONSTRAINT fk_tickets_flight    FOREIGN KEY (flight_id)    REFERENCES flights (flight_id),
+    CONSTRAINT fk_tickets_passenger FOREIGN KEY (passenger_id) REFERENCES passengers (passenger_id)
+);
+
+
+INSERT INTO airports (airport_code, airport_name, city, country) VALUES ('ALA', 'Almaty International',   'Almaty',   'Kazakhstan');
+INSERT INTO airports (airport_code, airport_name, city, country) VALUES ('NQZ', 'Astana International',   'Astana',   'Kazakhstan');
+INSERT INTO airports (airport_code, airport_name, city, country) VALUES ('CIT', 'Shymkent International', 'Shymkent', 'Kazakhstan');
+INSERT INTO airports (airport_code, airport_name, city, country) VALUES ('IST', 'Istanbul Airport',       'Istanbul', 'Turkey');
+INSERT INTO airports (airport_code, airport_name, city, country) VALUES ('DXB', 'Dubai International',    'Dubai',    'UAE');
+
+INSERT INTO aircrafts (aircraft_id, model, seats) VALUES (1, 'Airbus A320',  180);
+INSERT INTO aircrafts (aircraft_id, model, seats) VALUES (2, 'Boeing 767',   250);
+INSERT INTO aircrafts (aircraft_id, model, seats) VALUES (3, 'Embraer E190', 100);
+
+-- Күн мен уақыт бірге: TO_DATE('ЖЖЖЖ-АА-КК СС:ММ', 'YYYY-MM-DD HH24:MI')
+INSERT INTO flights (flight_id, flight_no, from_airport, to_airport, departure_time, arrival_time, aircraft_id)
+VALUES (1, 'KC851', 'ALA', 'NQZ', TO_DATE('2026-03-01 08:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-03-01 09:45', 'YYYY-MM-DD HH24:MI'), 1);
+INSERT INTO flights (flight_id, flight_no, from_airport, to_airport, departure_time, arrival_time, aircraft_id)
+VALUES (2, 'KC852', 'NQZ', 'ALA', TO_DATE('2026-03-01 18:30', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-03-01 20:15', 'YYYY-MM-DD HH24:MI'), 1);
+INSERT INTO flights (flight_id, flight_no, from_airport, to_airport, departure_time, arrival_time, aircraft_id)
+VALUES (3, 'KC911', 'ALA', 'IST', TO_DATE('2026-03-02 10:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-03-02 16:10', 'YYYY-MM-DD HH24:MI'), 2);
+INSERT INTO flights (flight_id, flight_no, from_airport, to_airport, departure_time, arrival_time, aircraft_id)
+VALUES (4, 'KC925', 'NQZ', 'DXB', TO_DATE('2026-03-03 07:15', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-03-03 11:05', 'YYYY-MM-DD HH24:MI'), 2);
+INSERT INTO flights (flight_id, flight_no, from_airport, to_airport, departure_time, arrival_time, aircraft_id)
+VALUES (5, 'KC871', 'ALA', 'CIT', TO_DATE('2026-03-04 12:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-03-04 13:20', 'YYYY-MM-DD HH24:MI'), 3);
+INSERT INTO flights (flight_id, flight_no, from_airport, to_airport, departure_time, arrival_time, aircraft_id)
+VALUES (6, 'KC912', 'IST', 'ALA', TO_DATE('2026-03-05 16:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-03-05 22:30', 'YYYY-MM-DD HH24:MI'), 2);
+
+INSERT INTO passengers (passenger_id, full_name, passport_no, birth_date) VALUES (1, 'Aigerim Nurlanova',  'N11111111', DATE '1998-05-14');
+INSERT INTO passengers (passenger_id, full_name, passport_no, birth_date) VALUES (2, 'Daniyar Seitkali',   'N22222222', DATE '1995-11-02');
+INSERT INTO passengers (passenger_id, full_name, passport_no, birth_date) VALUES (3, 'Madina Sultanova',   'N33333333', DATE '2000-07-25');
+INSERT INTO passengers (passenger_id, full_name, passport_no, birth_date) VALUES (4, 'Nurlan Kassymov',    'N44444444', DATE '1987-03-09');
+INSERT INTO passengers (passenger_id, full_name, passport_no, birth_date) VALUES (5, 'Dana Akhmetova',     'N55555555', DATE '1992-12-30');
+INSERT INTO passengers (passenger_id, full_name, passport_no, birth_date) VALUES (6, 'Olzhas Baimukhanov', 'N66666666', NULL);
+
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, travel_class, price) VALUES (1, 1, 1, '12A', 'ECONOMY',   32000);
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, travel_class, price) VALUES (2, 1, 2, '12B', 'ECONOMY',   32000);
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, travel_class, price) VALUES (3, 1, 3, '2C',  'BUSINESS',  85000);
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, travel_class, price) VALUES (4, 2, 1, '14C', 'ECONOMY',   30000);
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, travel_class, price) VALUES (5, 3, 4, '21A', 'ECONOMY',  145000);
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, travel_class, price) VALUES (6, 3, 5, '3A',  'BUSINESS', 390000);
+-- travel_class көрсетілмеді, сондықтан DEFAULT 'ECONOMY'
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, price) VALUES (7, 4, 2, '18F', 160000);
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, price) VALUES (8, 5, 3, '7D',   28000);
+INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, price) VALUES (9, 3, 1, '21B', 145000);
+
+COMMIT;
+
+/* Қате беретін INSERT-тер:
+   1-рейсте 12A орны сатылған        -> ORA-00001 (UNIQUE uq_tickets_seat)
+   қайдан = қайда ('ALA' -> 'ALA')    -> ORA-02290 (CHECK chk_flights_route) */
+-- INSERT INTO tickets (ticket_id, flight_id, passenger_id, seat_no, price) VALUES (10, 1, 4, '12A', 32000);
+-- INSERT INTO flights (flight_id, flight_no, from_airport, to_airport, departure_time, arrival_time, aircraft_id) VALUES (7, 'KC000', 'ALA', 'ALA', SYSDATE, SYSDATE + 1, 1);
+
+
+-- Q1. Алматыдан ұшатын рейстер (KC851, KC911, KC871)
+--     TO_CHAR күн мен уақытты керекті форматта көрсетеді
+SELECT f.flight_no,
+       TO_CHAR(f.departure_time, 'DD.MM.YYYY HH24:MI') AS departure
+  FROM flights f
+  JOIN airports a ON a.airport_code = f.from_airport
+ WHERE a.city = 'Almaty'
+ ORDER BY f.departure_time;
+
+-- Q2. Рейс: нөмірі, қай қаладан, қай қалаға
+--     AIRPORTS кестесі ЕКІ рет біріктіріледі, сондықтан екі түрлі alias
+SELECT f.flight_no, dep.city AS from_city, arr.city AS to_city
+  FROM flights f
+  JOIN airports dep ON dep.airport_code = f.from_airport
+  JOIN airports arr ON arr.airport_code = f.to_airport
+ ORDER BY f.flight_id;
+
+-- Q3. Әр рейс: сатылған билет саны мен табыс, билеті жоқ рейс те 0-мен
+--     (KC911 3 680000, KC925 1 160000, KC851 3 149000, ..., KC912 0 0)
+SELECT f.flight_no,
+       COUNT(t.ticket_id)    AS tickets_sold,
+       NVL(SUM(t.price), 0)  AS revenue
+  FROM flights f
+  LEFT JOIN tickets t ON t.flight_id = f.flight_id
+ GROUP BY f.flight_no
+ ORDER BY revenue DESC;
+
+-- Q4. Әр рейстегі бос орын саны = ұшақтағы орын - сатылған билет
+SELECT f.flight_no, ac.model, ac.seats,
+       ac.seats - COUNT(t.ticket_id) AS free_seats
+  FROM flights f
+  JOIN aircrafts ac ON ac.aircraft_id = f.aircraft_id
+  LEFT JOIN tickets t ON t.flight_id = f.flight_id
+ GROUP BY f.flight_no, ac.model, ac.seats
+ ORDER BY f.flight_no;
+
+-- Q5. BUSINESS класпен ұшқан жолаушылар (Dana Akhmetova, Madina Sultanova)
+SELECT DISTINCT p.full_name
+  FROM passengers p
+  JOIN tickets t ON t.passenger_id = p.passenger_id
+ WHERE t.travel_class = 'BUSINESS';
+
+-- Q6. Ең қымбат билет: жолаушы, рейс, баға (Dana Akhmetova, KC911, 390000)
+SELECT p.full_name, f.flight_no, t.price
+  FROM tickets t
+  JOIN passengers p ON p.passenger_id = t.passenger_id
+  JOIN flights    f ON f.flight_id    = t.flight_id
+ WHERE t.price = (SELECT MAX(price) FROM tickets);
+
+-- Q7. Әр рейстің ұзақтығы минутпен
+--     DATE - DATE = күн саны (бөлшек), сондықтан * 24 * 60
+--     (KC851 105, KC852 105, KC911 370, KC925 230, KC871 80, KC912 390)
+SELECT flight_no,
+       ROUND((arrival_time - departure_time) * 24 * 60) AS duration_min
+  FROM flights
+ ORDER BY flight_id;

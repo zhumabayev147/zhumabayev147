@@ -9,7 +9,7 @@
    How to run:
      SQL Developer -> open a worksheet, paste the script, press F5
                       (Run Script), not Ctrl+Enter.
-     SQL*Plus      -> @example_online_store.txt
+     SQL*Plus      -> @online_store.txt
    ===================================================================== */
 
 

@@ -1,0 +1,177 @@
+/* =====================================================================
+   4-вариант: Көлік жалдау (Car rental) — жауабы
+   5 кесте: BRANCHES, CARS, CUSTOMERS, RENTALS, PAYMENTS
+   Басындағы блок осы варианттың аттас кестелерін өшіреді.
+   ===================================================================== */
+BEGIN
+    FOR t IN (SELECT table_name FROM user_tables
+               WHERE table_name IN ('PAYMENTS', 'RENTALS', 'CUSTOMERS',
+                                    'CARS', 'BRANCHES'))
+    LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS';
+    END LOOP;
+END;
+/
+
+/* Байланыстар:
+   BRANCHES  1:N CARS
+   CARS      1:N RENTALS
+   CUSTOMERS 1:N RENTALS      (CARS M:N CUSTOMERS жалға алу арқылы)
+   RENTALS   1:1 PAYMENTS     -> PAYMENTS.rental_id бағаны FK + UNIQUE
+   Жалға алу құны сақталмайды: ол есептеледі
+   (end_date - start_date) * daily_rate.
+*/
+
+CREATE TABLE branches (
+    branch_id  NUMBER(3)      CONSTRAINT pk_branches PRIMARY KEY,
+    city       VARCHAR2(50)   CONSTRAINT nn_branches_city NOT NULL,
+    address    VARCHAR2(100)  CONSTRAINT nn_branches_address NOT NULL
+);
+
+CREATE TABLE cars (
+    car_id      NUMBER(5)      CONSTRAINT pk_cars PRIMARY KEY,
+    plate_no    VARCHAR2(10)   CONSTRAINT nn_cars_plate NOT NULL,
+    brand       VARCHAR2(30)   CONSTRAINT nn_cars_brand NOT NULL,
+    model       VARCHAR2(30)   CONSTRAINT nn_cars_model NOT NULL,
+    car_year    NUMBER(4),
+    daily_rate  NUMBER(8,2)    CONSTRAINT nn_cars_rate NOT NULL,
+    branch_id   NUMBER(3)      CONSTRAINT nn_cars_branch NOT NULL,
+    CONSTRAINT uq_cars_plate UNIQUE (plate_no),
+    CONSTRAINT chk_cars_year CHECK (car_year >= 2000),
+    CONSTRAINT chk_cars_rate CHECK (daily_rate > 0),
+    CONSTRAINT fk_cars_branch FOREIGN KEY (branch_id) REFERENCES branches (branch_id)
+);
+
+CREATE TABLE customers (
+    customer_id  NUMBER(6)      CONSTRAINT pk_customers PRIMARY KEY,
+    full_name    VARCHAR2(100)  CONSTRAINT nn_customers_name NOT NULL,
+    license_no   VARCHAR2(12)   CONSTRAINT nn_customers_license NOT NULL,
+    phone        VARCHAR2(20),
+    CONSTRAINT uq_customers_license UNIQUE (license_no)
+);
+
+CREATE TABLE rentals (
+    rental_id    NUMBER(8)     CONSTRAINT pk_rentals PRIMARY KEY,
+    car_id       NUMBER(5)     CONSTRAINT nn_rentals_car NOT NULL,
+    customer_id  NUMBER(6)     CONSTRAINT nn_rentals_customer NOT NULL,
+    start_date   DATE          CONSTRAINT nn_rentals_start NOT NULL,
+    end_date     DATE,         -- NULL = көлік әлі қайтарылмаған
+    CONSTRAINT chk_rentals_dates CHECK (end_date >= start_date),
+    CONSTRAINT fk_rentals_car      FOREIGN KEY (car_id)      REFERENCES cars (car_id),
+    CONSTRAINT fk_rentals_customer FOREIGN KEY (customer_id) REFERENCES customers (customer_id)
+);
+
+CREATE TABLE payments (
+    payment_id  NUMBER(8)      CONSTRAINT pk_payments PRIMARY KEY,
+    rental_id   NUMBER(8)      CONSTRAINT nn_payments_rental NOT NULL,
+    amount      NUMBER(10,2)   CONSTRAINT nn_payments_amount NOT NULL,
+    pay_date    DATE           DEFAULT SYSDATE CONSTRAINT nn_payments_date NOT NULL,
+    method      VARCHAR2(10)   CONSTRAINT nn_payments_method NOT NULL,
+    CONSTRAINT uq_payments_rental UNIQUE (rental_id),
+    CONSTRAINT chk_payments_amount CHECK (amount > 0),
+    CONSTRAINT chk_payments_method CHECK (method IN ('CASH', 'CARD')),
+    CONSTRAINT fk_payments_rental FOREIGN KEY (rental_id) REFERENCES rentals (rental_id)
+);
+
+
+INSERT INTO branches (branch_id, city, address) VALUES (1, 'Almaty',   'Abay Ave 10');
+INSERT INTO branches (branch_id, city, address) VALUES (2, 'Astana',   'Mangilik El Ave 25');
+INSERT INTO branches (branch_id, city, address) VALUES (3, 'Shymkent', 'Tauke Khan Ave 5');
+
+INSERT INTO cars (car_id, plate_no, brand, model, car_year, daily_rate, branch_id) VALUES (1, '123ABC02', 'Toyota',    'Camry',    2022, 25000, 1);
+INSERT INTO cars (car_id, plate_no, brand, model, car_year, daily_rate, branch_id) VALUES (2, '456DEF02', 'Hyundai',   'Accent',   2021, 15000, 1);
+INSERT INTO cars (car_id, plate_no, brand, model, car_year, daily_rate, branch_id) VALUES (3, '789GHI01', 'Kia',       'Sportage', 2023, 28000, 2);
+INSERT INTO cars (car_id, plate_no, brand, model, car_year, daily_rate, branch_id) VALUES (4, '321JKL01', 'Chevrolet', 'Cobalt',   2020, 12000, 2);
+INSERT INTO cars (car_id, plate_no, brand, model, car_year, daily_rate, branch_id) VALUES (5, '654MNO17', 'Lexus',     'RX',       2024, 55000, 3);
+INSERT INTO cars (car_id, plate_no, brand, model, car_year, daily_rate, branch_id) VALUES (6, '987PQR02', 'Toyota',    'Corolla',  2019, 18000, 1);
+
+INSERT INTO customers (customer_id, full_name, license_no, phone) VALUES (1, 'Yerzhan Tokhtarov',     'KZ1234567', '+7 701 400 0001');
+INSERT INTO customers (customer_id, full_name, license_no, phone) VALUES (2, 'Kamila Omarova',        'KZ2345678', '+7 701 400 0002');
+INSERT INTO customers (customer_id, full_name, license_no, phone) VALUES (3, 'Bauyrzhan Ismailov',    'KZ3456789', NULL);
+INSERT INTO customers (customer_id, full_name, license_no, phone) VALUES (4, 'Saltanat Zhaksylykova', 'KZ4567890', '+7 701 400 0004');
+INSERT INTO customers (customer_id, full_name, license_no, phone) VALUES (5, 'Olzhas Baimukhanov',    'KZ5678901', NULL);
+
+INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (1, 1, 1, DATE '2026-02-01', DATE '2026-02-05');
+INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (2, 2, 2, DATE '2026-02-03', DATE '2026-02-04');
+INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (3, 3, 3, DATE '2026-02-10', DATE '2026-02-17');
+INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (4, 5, 1, DATE '2026-02-20', DATE '2026-02-22');
+INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (5, 4, 4, DATE '2026-03-01', DATE '2026-03-03');
+INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (6, 1, 2, DATE '2026-03-05', NULL);
+INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (7, 3, 4, DATE '2026-03-06', NULL);
+
+INSERT INTO payments (payment_id, rental_id, amount, pay_date, method) VALUES (1, 1, 100000, DATE '2026-02-05', 'CARD');
+INSERT INTO payments (payment_id, rental_id, amount, pay_date, method) VALUES (2, 2,  15000, DATE '2026-02-04', 'CASH');
+INSERT INTO payments (payment_id, rental_id, amount, pay_date, method) VALUES (3, 3, 196000, DATE '2026-02-17', 'CARD');
+INSERT INTO payments (payment_id, rental_id, amount, pay_date, method) VALUES (4, 4, 110000, DATE '2026-02-22', 'CARD');
+
+COMMIT;
+
+/* Қате беретін INSERT-тер:
+   1-жалға алу үшін төлем бұрыннан бар (1:1) -> ORA-00001 (UNIQUE uq_payments_rental)
+   қайтарған күн алған күннен ерте          -> ORA-02290 (CHECK chk_rentals_dates) */
+-- INSERT INTO payments (payment_id, rental_id, amount, method) VALUES (5, 1, 5000, 'CASH');
+-- INSERT INTO rentals (rental_id, car_id, customer_id, start_date, end_date) VALUES (8, 6, 5, DATE '2026-03-10', DATE '2026-03-01');
+
+
+-- Q1. Алматы филиалындағы тәуліктік бағасы 20000-нан төмен көліктер
+--     (Hyundai Accent 15000, Toyota Corolla 18000)
+SELECT c.brand, c.model, c.daily_rate
+  FROM cars c
+  JOIN branches b ON b.branch_id = c.branch_id
+ WHERE b.city = 'Almaty'
+   AND c.daily_rate < 20000
+ ORDER BY c.daily_rate;
+
+-- Q2. Әр жалға алу: клиент, көлік, басталған күні, күн саны
+--     DATE - DATE = күн саны. end_date NULL болса, нәтиже де NULL
+SELECT r.rental_id,
+       cu.full_name,
+       c.brand || ' ' || c.model     AS car,
+       r.start_date,
+       r.end_date - r.start_date     AS days
+  FROM rentals r
+  JOIN customers cu ON cu.customer_id = r.customer_id
+  JOIN cars      c  ON c.car_id       = r.car_id
+ ORDER BY r.rental_id;
+
+-- Q3. Аяқталған жалға алулардың құны
+--     (1: 100000, 2: 15000, 3: 196000, 4: 110000, 5: 24000)
+SELECT r.rental_id,
+       (r.end_date - r.start_date) * c.daily_rate AS total_cost
+  FROM rentals r
+  JOIN cars c ON c.car_id = r.car_id
+ WHERE r.end_date IS NOT NULL
+ ORDER BY r.rental_id;
+
+-- Q4. Әр филиал: жалға алулар саны және аяқталғандардан түскен табыс
+--     SUM NULL мәндерді (аяқталмағандарды) өзі елемейді
+--     (Astana 3 220000, Almaty 3 115000, Shymkent 1 110000)
+SELECT b.city,
+       COUNT(r.rental_id)                                  AS rentals_count,
+       NVL(SUM((r.end_date - r.start_date) * c.daily_rate), 0) AS revenue
+  FROM branches b
+  JOIN cars c ON c.branch_id = b.branch_id
+  LEFT JOIN rentals r ON r.car_id = c.car_id
+ GROUP BY b.city
+ ORDER BY revenue DESC;
+
+-- Q5. Қазір жалда тұрған көліктер және оларды алған клиент
+--     (Toyota Camry - Kamila Omarova, Kia Sportage - Saltanat Zhaksylykova)
+SELECT c.plate_no, c.brand, c.model, cu.full_name
+  FROM rentals r
+  JOIN cars      c  ON c.car_id       = r.car_id
+  JOIN customers cu ON cu.customer_id = r.customer_id
+ WHERE r.end_date IS NULL;
+
+-- Q6. Аяқталған, бірақ төленбеген жалға алулар (5-жалға алу, Saltanat)
+SELECT r.rental_id, cu.full_name, r.start_date, r.end_date
+  FROM rentals r
+  JOIN customers cu ON cu.customer_id = r.customer_id
+  LEFT JOIN payments p ON p.rental_id = r.rental_id
+ WHERE p.payment_id IS NULL
+   AND r.end_date IS NOT NULL;
+
+-- Q7. Бірде-бір рет жалға алынбаған көліктер (Toyota Corolla)
+SELECT c.brand, c.model, c.plate_no
+  FROM cars c
+ WHERE c.car_id NOT IN (SELECT r.car_id FROM rentals r);
