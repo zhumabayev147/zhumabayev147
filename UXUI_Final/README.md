@@ -1,3 +1,5 @@
+> New concept: UniLayer, see `UniLayer/` (27 screens, light and dark, clickable prototype). The Arada files below are the previous concept.
+
 # Arada: SFT6309 final project
 
 App for the time between classes, first-year IITU students.
