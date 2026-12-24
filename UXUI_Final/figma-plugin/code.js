@@ -66,6 +66,9 @@ const CD = {
     Banner: [{ Tone: ['Blue', 'Green', 'Orange', 'Red'] }, s => H({ w: 328, p: [12, 16], g: 12, r: 12, bg: TG[s][0] }, I('info', TG[s][1], 20, { pr: 'Icon' }), T('Message', 'caption', 'text/primary', Object.assign({ pr: 'Text' }, FW)))],
     Step: [{ State: ['Done', 'Now', 'Next'] }, s => H({ w: 328, g: 12, p: [8, 0] }, H({ w: 32, h: 32, r: 999, al: 'C', ju: 'C', bg: s == 'Done' ? 'tint/green' : s == 'Now' ? 'bg/primary' : 'bg/surface' }, I(s == 'Done' ? 'check' : s == 'Now' ? 'clock' : 'circle', s == 'Done' ? 'text/green' : s == 'Now' ? 'text/on-primary' : 'text/secondary', 18)), V(FW, T('Step', 'strong', s == 'Next' ? 'text/secondary' : 'text/primary', Object.assign({ pr: 'Title' }, FW)), T('Meta', 'caption', 'text/secondary', Object.assign({ pr: 'Meta' }, FW))))]
 };
+const DESC = { Button: 'Main actions. One Primary per screen. Min target 44, focus ring has a gap.', Input: 'Text field with a visible label. Error shows an icon and an example.', Search: 'Opens the search screen. Name: Search plus the subject.', Chip: 'One choice in a group: year, floor, semester. aria-pressed.', Tag: 'Short status in words. Not clickable. Color is never the only sign.', TopBar: 'Back or close plus the screen title, heading level 1.', NavItem: 'Navigation at 768 (Rail) and 1280 (Side). aria-current on the active item.', TabBar: 'Five sections at 360. aria-current on the active tab.', Row: 'Opens another screen. Icon is decorative, title and meta are the name.', Tile: 'Shortcut on Home. Icon is decorative.', Lesson: 'Video lesson in a subject: watched, current, next.', Rank: 'Place in the ranking. You = the current student.', Room: 'Room on the floor plan. The word busy or the time until it is free.', Class: 'Class in the timetable. Live opens the call.', Person: 'Student in the attendance list. Status has an icon and a word.', Speaker: 'Person in the call. The microphone icon shows on or off.', CallButton: 'Round control in the call, 52 px. Name includes the state.', Bubble: 'Message in a chat. Time is inside.', Chat: 'Conversation in the list. Shows when the teacher answers.', Switch: 'Setting on or off. role switch, the hint is the description.', Option: 'One choice from a list. role radio.', Banner: 'Information inside the page. Not a pop-up.', Step: 'Step of a process: done, now, next.' };
+for (const k in DESC)
+    CD[k][2] = DESC[k];
 const CON = (() => {
     const COL = TK.COL;
     const LU = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }, RT = (a, b) => { const [x, y] = [LU(a), LU(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
@@ -645,8 +648,13 @@ async function tokens() {
             v.setVariableCodeSyntax('WEB', 'var(--' + k.replace('/', '-') + ')');
         }
         if (DARK)
-            v.setValueForMode(DARK, HEX(COL[k][1]));
-        else
+            try {
+                v.setValueForMode(DARK, HEX(COL[k][1]));
+            }
+            catch (e) {
+                DARK = null;
+            }
+        if (!DARK)
             v.description = 'Dark: ' + COL[k][1];
     }
     const num = (cn, items) => { for (const [n, x, sc] of items) {
