@@ -1,4 +1,4 @@
-> New concept: UniLayer, see `UniLayer/` (27 screens, light and dark, clickable prototype). The Arada files below are the previous concept.
+> New concept: UniLayer, see `UniLayer/` (34 screens, light and dark, clickable prototype). The Arada files below are the previous concept.
 
 # Arada: SFT6309 final project
 
