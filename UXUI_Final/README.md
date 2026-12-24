@@ -1,23 +1,31 @@
-# Bagyt – SFT6309 final project
+# Arada: SFT6309 final project
 
-Figma: https://www.figma.com/design/eD4IhHRTQzHgkFReblmw4D
+App for the time between classes, first-year IITU students.
 
-| File | What it is |
+| What | Where |
 |---|---|
-| Bagyt_Report.docx | Report, edit this one. Yellow = fill in |
-| Bagyt_Report.pdf | Export of the current draft, 12 pages |
-| Bagyt_Presentation.pptx | 10 slides, talk text in the speaker notes |
+| Figma file | https://www.figma.com/design/0KSTFKzVoBy7tF9GxEHkMH |
+| Report, 12 pages | `Arada_Report.docx`, `Arada_Report.pdf` |
+| Slides, 10, with speaker notes | `Arada_Presentation.pptx` |
+| Browser prototype | `prototype/index.html` (works offline) |
+| Figma builder | `figma-plugin/` |
 
-## To do before submission
+## Finish the Figma file
 
-- [ ] 5 interviews (script: Figma, Research section), then report section 2, personas, CJM
-- [ ] Usability test, 3+ people outside the pair, then report section 8, slide 9, 3 design changes in Figma
-- [ ] Names, contribution, own work in section 11
-- [ ] Figma Education plan, then:
-  - [ ] 9 pages: Cover, Research, Diagrams, Wireframes, Foundations, Components, Screens, Prototype, Archive. Move the sections with the same names
-  - [ ] Dark mode in the Color collection. Values: Foundations, "Color tokens: light and dark"
-- [ ] Sharing: instructor "can edit", prototype "anyone with the link can view", test in a private window
-- [ ] 5+ named versions in the last week, from both accounts
-- [ ] Open the IITU pages from the source list, confirm rooms 313 and 104 and office hours
-- [ ] Check with the instructor that no other pair has the same group and problem
-- [ ] Export the final PDF from Word, 8–12 pages
+1. Activate the free Figma Education plan. It allows 9 pages and the Dark mode. Without it the plugin makes 3 combined pages and Light only.
+2. Open the Figma file in the desktop app.
+3. Plugins → Development → Import plugin from manifest… → `figma-plugin/manifest.json`.
+4. Run "Arada builder". It adds the missing sections and skips the existing ones. If it stops, run it again.
+5. Look through every page. The plugin was tested on a mock of the Figma API, not in Figma itself.
+
+Prototype flows: free room, event, teacher.
+
+## Still to do by the pair
+
+- [ ] 5 real interviews → report section 2, personas, CJM, slide 3
+- [ ] Usability test with 3+ students outside the pair → section 8, slide 9, 3 design changes in Figma
+- [ ] Yellow fields in the report, square brackets in the slides
+- [ ] Open every source link, check the facts
+- [ ] Figma: prototype link for anyone, edit access for the instructor
+- [ ] Figma: 5+ named versions, from both accounts
+- [ ] Ask the instructor about the AI rule. AI use is described in report section 11
