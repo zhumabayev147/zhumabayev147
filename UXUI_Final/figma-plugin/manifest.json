@@ -1,6 +1,6 @@
 {
-  "name": "Arada builder",
-  "id": "arada-builder-sft6309",
+  "name": "UniLayer builder",
+  "id": "unilayer-builder-sft6309",
   "api": "1.0.0",
   "main": "code.js",
   "editorType": [

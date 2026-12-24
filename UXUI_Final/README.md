@@ -1,26 +1,31 @@
-> New concept: UniLayer, see `UniLayer/` (34 screens, light and dark, clickable prototype). The Arada files below are the previous concept.
+# UniLayer: SFT6309 final project
 
-# Arada: SFT6309 final project
-
-App for the time between classes, first-year IITU students.
+Class, grades, lessons and rooms of one study day. For second-year IITU students.
 
 | What | Where |
 |---|---|
-| Figma file | https://www.figma.com/design/0KSTFKzVoBy7tF9GxEHkMH |
-| Report, 12 pages | `Arada_Report.docx`, `Arada_Report.pdf` |
-| Slides, 10, with speaker notes | `Arada_Presentation.pptx` |
-| Browser prototype | `prototype/index.html` (works offline) |
+| Clickable prototype, 220 screens and states | `prototype.html` (works offline) |
+| Report, 12 pages | `UniLayer_Report.docx`, `UniLayer_Report.pdf` |
+| Slides, 10, with speaker notes | `UniLayer_Presentation.pptx` |
 | Figma builder | `figma-plugin/` |
+| Screens, diagrams | `screens/`, `diagrams/` |
+| Previous concept | `old_Arada/` |
 
-## Finish the Figma file
+## Build the Figma file
 
-1. Activate the free Figma Education plan. It allows 9 pages and the Dark mode. Without it the plugin makes 3 combined pages and Light only.
-2. Open the Figma file in the desktop app.
+1. Activate the free Figma Education plan first. It allows 9 pages and the Dark mode. Without it the plugin makes 3 combined pages and Light only.
+2. Create a new empty design file, open it in the desktop app.
 3. Plugins → Development → Import plugin from manifest… → `figma-plugin/manifest.json`.
-4. Run "Arada builder". It adds the missing sections and skips the existing ones. If it stops, run it again.
+4. Run "UniLayer builder". It makes about 390 frames, so wait and do not close the file. If it stops, run it again: finished sections are skipped.
 5. Look through every page. The plugin was tested on a mock of the Figma API, not in Figma itself.
 
-Prototype flows: free room, event, teacher.
+In Figma the "Dark theme" switch only moves. Dark screens are in Screens / Dark, the full dark theme works in `prototype.html`.
+
+## Flows
+
+1. Home → Join class → Leave → Marked present
+2. Home → Grades → Algorithms (RK1, RK2, rating, exam goal) → lesson
+3. Home → Rooms → Take a seat
 
 ## Still to do by the pair
 
@@ -30,4 +35,3 @@ Prototype flows: free room, event, teacher.
 - [ ] Open every source link, check the facts
 - [ ] Figma: prototype link for anyone, edit access for the instructor
 - [ ] Figma: 5+ named versions, from both accounts
-- [ ] Ask the instructor about the AI rule. AI use is described in report section 11
