@@ -16,7 +16,7 @@ Class, grades, lessons and rooms of one study day. For second-year IITU students
 
 https://www.figma.com/design/tIGYnV7MQR1lbpBsraGpgV
 
-Nine pages: Cover, Research, Diagrams, Wireframes, Foundations, Components, Screens, Prototype, Archive. 52 prototype screens with standard motion, 15 with reduced motion. Only the main buttons are linked. Open Prototype, choose "Start: 3 flows" and press Present.
+Nine pages: Cover, Research, Diagrams, Wireframes, Foundations, Components, Screens, Prototype, Archive. 53 prototype screens with standard motion, 16 with reduced motion. Only the main buttons are linked. Open Prototype, choose "Start: 3 flows" and press Present.
 
 `figma-plugin/` is a spare copy of the builder script. It makes the first, full version, not the shorter one.
 
@@ -31,7 +31,7 @@ Dark theme: Profile → Dark theme. The switch changes the mode of the Color col
 ## Still to do
 
 - [ ] Survey answers (form: survey/google_form.gs) → report section 2, personas, CJM, slide 3
-- [ ] Usability test with 3+ students → section 8, line at the bottom of slide 9
+- [x] Usability test with 3 students (add university and year of each)
 - [ ] Yellow fields in the report, square brackets in the slides
 - [ ] Open every source link, check the facts
 - [ ] Figma: prototype link for anyone, edit access for the instructor
