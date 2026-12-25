@@ -28,10 +28,10 @@ Dark theme: Profile → Dark theme. The switch changes the mode of the Color col
 2. Home → Grades → Algorithms (RK1, RK2, rating, exam goal) → lesson
 3. Home → Rooms → Take a seat
 
-## Still to do by the pair
+## Still to do
 
-- [ ] 5 real interviews → report section 2, personas, CJM, slide 3
-- [ ] Usability test with 3+ students outside the pair → section 8, slide 9, 3 design changes in Figma
+- [ ] Survey answers (form: survey/google_form.gs) → report section 2, personas, CJM, slide 3
+- [ ] Usability test with 3+ students → section 8, slide 9, 3 design changes in Figma
 - [ ] Yellow fields in the report, square brackets in the slides
 - [ ] Open every source link, check the facts
 - [ ] Figma: prototype link for anyone, edit access for the instructor
