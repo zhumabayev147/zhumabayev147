@@ -31,7 +31,7 @@ Dark theme: Profile → Dark theme. The switch changes the mode of the Color col
 ## Still to do
 
 - [ ] Survey answers (form: survey/google_form.gs) → report section 2, personas, CJM, slide 3
-- [ ] Usability test with 3+ students → section 8, slide 9, 3 design changes in Figma
+- [ ] Usability test with 3+ students → section 8, line at the bottom of slide 9
 - [ ] Yellow fields in the report, square brackets in the slides
 - [ ] Open every source link, check the facts
 - [ ] Figma: prototype link for anyone, edit access for the instructor
