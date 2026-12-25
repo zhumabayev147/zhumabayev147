@@ -32,7 +32,7 @@ Dark theme: Profile → Dark theme. The switch changes the mode of the Color col
 
 - [x] Survey: 5 answers from IITU students
 - [x] Usability test with 3 students: IITU, year 3
-- [ ] Name, group and instructor: report page 1, slide 1, Figma Cover
+- [x] Name, group and instructors
 - [x] Source links opened and checked, 25 December 2026
 - [ ] Figma: prototype link for anyone, edit access for the instructor
 - [x] Figma: named versions
