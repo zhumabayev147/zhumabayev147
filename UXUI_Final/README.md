@@ -4,7 +4,7 @@ Class, grades, lessons and rooms of one study day. For second-year IITU students
 
 | What | Where |
 |---|---|
-| Clickable prototype, 220 screens and states | `prototype.html` (works offline) |
+| Browser copy of the first, full version, 220 screens and states | `prototype.html` (works offline) |
 | Report, 12 pages | `UniLayer_Report.docx`, `UniLayer_Report.pdf` |
 | Slides, 10, with speaker notes | `UniLayer_Presentation.pptx` |
 | Figma file | link below |
@@ -16,11 +16,11 @@ Class, grades, lessons and rooms of one study day. For second-year IITU students
 
 https://www.figma.com/design/tIGYnV7MQR1lbpBsraGpgV
 
-Nine pages: Cover, Research, Diagrams, Wireframes, Foundations, Components, Screens, Prototype, Archive. 221 prototype screens with standard motion, 53 with reduced motion. Open Prototype, choose "Start: 3 flows" and press Present.
+Nine pages: Cover, Research, Diagrams, Wireframes, Foundations, Components, Screens, Prototype, Archive. 48 prototype screens with standard motion, 12 with reduced motion. Only the main buttons are linked. Open Prototype, choose "Start: 3 flows" and press Present.
 
-`figma-plugin/` is a spare copy of the builder script. It is needed only to make the file again.
+`figma-plugin/` is a spare copy of the builder script. It makes the first, full version, not the shorter one.
 
-In Figma the "Dark theme" switch only moves. Dark screens are in Screens / Dark, the full dark theme works in `prototype.html`.
+Dark theme: Profile → Dark theme. The switch changes the mode of the Color collection for all screens.
 
 ## Flows
 
