@@ -30,9 +30,9 @@ Dark theme: Profile → Dark theme. The switch changes the mode of the Color col
 
 ## Still to do
 
-- [ ] Survey answers (form: survey/google_form.gs) → report section 2, personas, CJM, slide 3
+- [x] Survey: 5 answers from IITU students
 - [x] Usability test with 3 students: IITU, year 3
-- [ ] Yellow fields in the report, square brackets in the slides
-- [ ] Open every source link, check the facts
+- [ ] Name, group and instructor: report page 1, slide 1, Figma Cover
+- [x] Source links opened and checked, 25 December 2026
 - [ ] Figma: prototype link for anyone, edit access for the instructor
-- [ ] Figma: 5+ named versions, from both accounts
+- [x] Figma: named versions
