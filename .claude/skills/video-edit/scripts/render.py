@@ -19,12 +19,13 @@ GRADES = {
     "warm": "colorbalance=rm=0.06:bm=-0.05:rh=0.04:bh=-0.04,eq=saturation=1.08:contrast=1.04",
     "cold": "colorbalance=rm=-0.05:bm=0.07,eq=saturation=0.9:contrast=1.06",
     "dark": "curves=all='0/0 0.4/0.3 1/0.93',eq=saturation=0.8,vignette=PI/4.5",
+    "vivid": "eq=gamma=1.3:contrast=1.14:saturation=1.45,unsharp=5:5:0.7",
     "bw": "hue=s=0,eq=contrast=1.2",
 }
-FX = {"flash", "shake", "whip", "glitch", "fade_in", "fade_out"}
+FX = {"flash", "shake", "whip", "glitch", "fade_in", "fade_out", "dip_in", "dip_out"}
 SFX = {"whoosh", "impact", "riser", "pop", "click"}
 CLIP_KEYS = {"src", "start", "end", "speed", "zoom", "ease", "focus", "focus_to", "fit", "fx", "grade", "volume",
-             "freeze", "smooth", "picture", "sfx", "captions", "note"}
+             "freeze", "smooth", "picture", "sfx", "captions", "gamma", "note"}
 
 
 # ---------- plan ----------
@@ -163,6 +164,8 @@ def video_filter(e, c, info, W, H):
         r, b = f"{l}+W/{Z}", f"{t}+H/{Z}"
         post.append(f"perspective=x0='{l}':y0='{t}':x1='{r}':y1='{t}':x2='{l}':y2='{b}':x3='{r}':y3='{b}'"
                     ":interpolation=cubic:sense=source:eval=frame")
+    if c.get("gamma"):
+        post.append(f"eq=gamma={c['gamma']}")
     if g := GRADES[c.get("grade", e.get("grade", "none"))]:
         post.append(g)
     if "whip" in c["fx"]:
@@ -173,6 +176,10 @@ def video_filter(e, c, info, W, H):
     post.append("format=yuv420p")
     if "flash" in c["fx"]:
         post.append("fade=t=in:s=0:n=4:c=white")
+    if "dip_in" in c["fx"]:
+        post.append("fade=t=in:st=0:d=0.45")
+    if "dip_out" in c["fx"]:
+        post.append(f"fade=t=out:st={max(n / fps - 0.3, 0):.3f}:d=0.28")
     if "fade_in" in c["fx"]:
         post.append("fade=t=in:st=0:d=0.5")
     if "fade_out" in c["fx"]:
@@ -233,7 +240,9 @@ def output_words(e):
         for w in e["src"][c["src"]]["words"]:
             if c["start"] <= (w["start"] + w["end"]) / 2 < c["end"] and w["w"]:
                 t = lambda x: c["at"] + (min(max(x, c["start"]), c["end"]) - c["start"]) / c["speed"]
-                out.append({"w": w["w"], "start": t(w["start"]), "end": t(w["end"])})
+                out.append({"w": w["w"], "start": t(w["start"]), "end": t(w["end"]),
+                            # words must not linger over a dip to black
+                            "until": c["at"] + c["len"] - 0.15 if "dip_out" in c["fx"] else 1e9, "color": w.get("color")})
     return out
 
 
@@ -263,6 +272,12 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         if b - a > 0.01:
             ev.append(f"Dialogue: {layer},{ass_time(a)},{ass_time(b)},S,,0,0,0,,{text}")
 
+    def glow(layer, a, b, body, sz, y, tail=""):
+        """Bright letters over a soft halo of their own colour. body(True) is the halo pass."""
+        base = rf"\pos({W / 2:.0f},{H * y:.0f})\fs{sz:.0f}\shad0{tail}"
+        add(layer, a, b, "{" + base + rf"\bord{sz * .16:.1f}\blur{sz * .2:.1f}" + "}" + body(True))
+        add(layer + 1, a, b, "{" + base + rf"\bord{sz * .03:.1f}\blur1" + "}" + body(False))
+
     if cap:
         words = output_words(e)
         per, maxc, up = cap.get("words", 3), cap.get("max_chars", 18 if H > W else 36), cap.get("upper", False)
@@ -277,7 +292,21 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         pos = rf"\pos({W / 2:.0f},{cy:.0f})"
         for gi, g in enumerate(groups):
             limit = groups[gi + 1][0]["start"] if gi + 1 < len(groups) else e["duration"]
-            end = min(g[-1]["end"] + 0.25, limit)
+            end = min(g[-1]["end"] + (0.45 if cap.get("style") == "glow" else 0.25), limit, g[-1]["until"])
+            if cap.get("style") == "glow":      # words fade in one by one and stay
+                t0 = g[0]["start"]
+
+                def body(halo):
+                    out = []
+                    for x in g:
+                        k, c = round((x["start"] - t0) * 1000), ass_color(x["color"] or color)
+                        edge = c if halo else "&H00202020"
+                        a = "&H70&" if halo else "&H00&"
+                        t = esc(x["w"]).upper() if up else esc(x["w"])
+                        out.append(rf"{{\1c{c}&\3c{edge}&\alpha&HFF&\t({k},{k + 160},\alpha{a})}}{t}")
+                    return r"\h ".join(out)     # halos eat into a single space
+                glow(1, t0, end, body, size, cy / H, r"\fad(0,180)" + rf"\frz{cap.get('tilt', 0)}")
+                continue
             for k, w in enumerate(g):
                 a = w["start"]
                 b = g[k + 1]["start"] if k + 1 < len(g) else end
@@ -290,6 +319,12 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
     for x in e.get("texts", []):
         y = {"top": 0.16, "center": 0.5, "bottom": 0.82}.get(x.get("pos", "center"), x.get("pos", 0.5))
         sz = unit * x.get("size", 0.12)
+        if x.get("anim") == "glow":
+            c = ass_color(x.get("color", "#FFFFFF"))
+            glow(3, x["start"], x["end"], lambda halo: rf"{{\1c{c}&\3c{c if halo else '&H00202020'}&"
+                 rf"\1a{'&H70&' if halo else '&H00&'}\3a{'&H70&' if halo else '&H00&'}}}" + esc(x["text"]), sz, y,
+                 rf"\fad(300,250)\frz{x.get('tilt', 0)}")
+            continue
         anim = {"pop": r"\fscx70\fscy70\t(0,110,\fscx105\fscy105)\t(110,190,\fscx100\fscy100)",
                 "fade": r"\fad(250,250)", "none": "",
                 "slam": r"\fscx190\fscy190\alpha&H90&\t(0,110,\fscx100\fscy100\alpha&H00&)"}[x.get("anim", "pop")]
@@ -408,6 +443,9 @@ def build_audio(e, path):
                 env[i] = g
             floor = m.get("duck_to", 0.3)
             gain *= np.interp(np.arange(N), np.arange(n) * h, 1 - (1 - floor) * env).astype(np.float32)
+        if m.get("levels"):     # [[time, gain], ...] in edit time, joined by straight lines
+            lt, lg = zip(*m["levels"])
+            gain *= np.interp(np.arange(N) / SR, lt, lg).astype(np.float32)
         k = min(round(m.get("fade_out", 1.0) * SR), N)
         if k:
             gain[-k:] *= np.linspace(1, 0, k)

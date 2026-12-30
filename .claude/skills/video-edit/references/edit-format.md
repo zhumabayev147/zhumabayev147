@@ -38,25 +38,30 @@ Paths are relative to the file itself. Times are seconds. Only `sources` and `cl
 | `zoom` | number, or [from, to]. Slow push: [1, 1.08]. Punch-in: [1, 1.25] with `"ease": "punch"` |
 | `ease` | `linear`, `in`, `out`, `punch` (arrives in about 0.15 s) |
 | `zoom_at` | [x, y] on screen, if the zoom centre should differ from the focus |
-| `fx` | at the clip's start: `flash`, `shake`, `whip` (motion blur), `glitch`, `fade_in`; at its end: `fade_out` |
-| `grade` | `none`, `punchy`, `cinematic`, `warm`, `cold`, `dark`, `bw`; overrides the top-level one |
-| `volume` | 0 mutes this clip and its captions |
+| `fx` | at the clip's start: `flash`, `shake`, `whip` (motion blur), `glitch`, `fade_in`; `dip_in` (quick rise from black); at its end: `fade_out`, `dip_out` (quick drop to black). `dip_out` then `dip_in` around a beat makes a strong hit |
+| `grade` | `none`, `vivid` (bright, saturated fan-edit look; good on dark film), `punchy`, `cinematic`, `warm`, `cold`, `dark`, `bw`; overrides the top-level one |
+| `gamma` | brightens (above 1) or darkens one clip |
+| `volume` | 0 mutes this clip and its captions. Film dialogue varies a lot: bring lines to a similar level, and keep one value within a scene so the background doesn't jump |
 | `picture` | {"src", "start", "speed"}: show this instead, keeping the clip's own sound. For cutaways and hiding jump cuts. `focus`, `zoom` and `fx` then apply to this picture |
 | `sfx` | a sound timed to the clip's start |
 | `captions` | false: none for this clip |
 
 ## Captions
 
-`words` per group (3), `max_chars` (18 vertical, 36 wide), `style` (`pop` lights the spoken word, `plain`), `upper`, `font` (Inter), `size` (fraction of the short side), `color`, `highlight`, `y` (0-1, default 0.70 vertical, 0.86 wide). Phone apps cover roughly the bottom fifth and right edge of vertical video, so keep text out of there.
+`words` per group (3), `max_chars` (18 vertical, 36 wide), `style` (`pop` lights the spoken word, `plain`, `glow`: words fade in one by one with a halo and stay; use about 9 `words`, 44 `max_chars`, and give key words a `"color": "#FFE600"` in transcript.json), `tilt` (degrees, glow only), `upper`, `font` (Inter), `size` (fraction of the short side), `color`, `highlight`, `y` (0-1, default 0.70 vertical, 0.86 wide). Phone apps cover roughly the bottom fifth and right edge of vertical video, so keep text out of there.
 
 Timing is worked out from the source words through cuts and speed changes. To change wording, edit `transcript.json`.
 
 ## Texts, sounds, music
 
-- `texts`, in edit time: `pos` `top`/`center`/`bottom` or 0-1; `anim` `pop`, `slam`, `fade`, `none`; `size`, `color`.
+- `texts`, in edit time: `pos` `top`/`center`/`bottom` or 0-1; `anim` `pop`, `slam`, `fade`, `glow`, `none`; `size`, `color`.
 - `sfx`, in edit time: `type` `whoosh`, `impact`, `riser` (1.5 s, *ends* at `at`), `pop`, `click`; or `path` to a file. Top-level `sfx_volume` (0.7).
-- `music`: `start` in the song, `at` in the edit, `volume`, `loop`, `fade_out` (1 s), `duck` (true: drops under the voice), `duck_to` (0.3).
+- `music`: `start` in the song, `at` in the edit, `volume`, `loop`, `fade_out` (1 s), `duck` (true: drops under the voice), `duck_to` (0.3), `levels` ([[time, gain], ...] for holding music low under dialogue and lifting it at the drop).
 - Whole mix is set to `loudness` (-14 LUFS, usual for social platforms).
+
+## Matching a reference edit
+
+When the user gives a finished edit as the model, measure it instead of guessing: cross-correlate its audio with the song to get the song's start and speed, read its brightness curve for dips and flashes, and note caption style and structure. Then build from the user's own footage with the same timing.
 
 ## Cutting on the beat
 
