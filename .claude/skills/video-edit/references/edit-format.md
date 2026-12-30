@@ -59,6 +59,16 @@ Timing is worked out from the source words through cuts and speed changes. To ch
 - `music`: `start` in the song, `at` in the edit, `volume`, `loop`, `fade_out` (1 s), `duck` (true: drops under the voice), `duck_to` (0.3), `levels` ([[time, gain], ...] for holding music low under dialogue and lifting it at the drop).
 - Whole mix is set to `loudness` (-14 LUFS, usual for social platforms).
 
+## Transitions and beat pulses
+
+Clip keys `out` (how it leaves) and `in` (how it arrives); give both sides of a cut the same name: `whip_left`, `whip_right`, `whip_up`, `whip_down`, `zoom_in`, `zoom_out`, `spin`, `spin_back`, `flash`. They need `pip install opencv-python-headless`. Vary them, put each on a beat, and don't use them inside dialogue.
+
+`"pulse": {"times": [8.83, 9.34], "amount": 0.05}` gives the picture a small push at those edit times. A text with `"anim": "glow", "hit": true` lands with the same kind of push.
+
+## Dialogue from a film that has its own score
+
+The film's music fights the song. `"isolate_voice": true` (whole edit or one clip) keeps film sound only around spoken words, so check the word times first. It can't remove score underneath a word: compare levels in and between words and choose lines with a gap of 14 dB or more. Under dialogue hold the song near 0.1 with `levels`, then lift it on the drop, and set `volume: 0` on every clip after it.
+
 ## Matching a reference edit
 
 When the user gives a finished edit as the model, measure it instead of guessing: cross-correlate its audio with the song to get the song's start and speed, read its brightness curve for dips and flashes, and note caption style and structure. Then build from the user's own footage with the same timing.

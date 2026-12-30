@@ -23,9 +23,10 @@ GRADES = {
     "bw": "hue=s=0,eq=contrast=1.2",
 }
 FX = {"flash", "shake", "whip", "glitch", "fade_in", "fade_out", "dip_in", "dip_out"}
+TRANSITIONS = {"whip_left", "whip_right", "whip_up", "whip_down", "zoom_in", "zoom_out", "spin", "spin_back", "flash"}
 SFX = {"whoosh", "impact", "riser", "pop", "click"}
 CLIP_KEYS = {"src", "start", "end", "speed", "zoom", "ease", "focus", "focus_to", "fit", "fx", "grade", "volume",
-             "freeze", "smooth", "picture", "sfx", "captions", "gamma", "note"}
+             "freeze", "smooth", "picture", "sfx", "captions", "gamma", "note", "in", "out", "zoom_at"}
 
 
 # ---------- plan ----------
@@ -65,6 +66,9 @@ def load(path):
         c["fx"] = [c["fx"]] if isinstance(c.get("fx"), str) else c.get("fx", [])
         if bad := set(c["fx"]) - FX:
             errs.append(f"{tag}: unknown fx {sorted(bad)}; have {sorted(FX)}")
+        for k in ("in", "out"):
+            if c.get(k) and c[k] not in TRANSITIONS:
+                errs.append(f"{tag}: unknown transition {c[k]}; have {sorted(TRANSITIONS)}")
         if c.get("sfx") and c["sfx"] not in SFX:
             errs.append(f"{tag}: unknown sfx {c['sfx']}; have {sorted(SFX)}")
         if c.get("grade", "none") not in GRADES:
@@ -213,6 +217,16 @@ def render_clip(e, i, W, H, tmp, preset):
     run(["ffmpeg", "-y", "-v", "error", *inp, "-i", s["path"], "-an", "-filter_complex", f"[0:v]{chain}[v]",
          "-map", "[v]", "-frames:v", c["frames"] + c["hold"], "-r", e["output"]["fps"],
          "-c:v", "libx264", "-preset", preset, "-crf", "14", out])
+    pulse = e.get("pulse") or {}
+    beats = [b - c["at"] for b in pulse.get("times", []) if c["at"] - 1e-3 <= b < c["at"] + c["len"] - 0.05]
+    if c.get("in") or c.get("out") or beats:
+        try:
+            from motion import animate
+        except ImportError:
+            raise SystemExit("transitions and pulses need: pip install opencv-python-headless")
+        moved = tmp / f"{i:04d}m.mkv"
+        animate(out, moved, W, H, e["output"]["fps"], c.get("in"), c.get("out"), beats, pulse.get("amount", 0.05), preset)
+        return moved
     return out
 
 
@@ -323,7 +337,8 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
             c = ass_color(x.get("color", "#FFFFFF"))
             glow(3, x["start"], x["end"], lambda halo: rf"{{\1c{c}&\3c{c if halo else '&H00202020'}&"
                  rf"\1a{'&H70&' if halo else '&H00&'}\3a{'&H70&' if halo else '&H00&'}}}" + esc(x["text"]), sz, y,
-                 rf"\fad(300,250)\frz{x.get('tilt', 0)}")
+                 (r"\q2\fscx135\fscy135\t(0,130,\fscx100\fscy100)\fad(40,120)" if x.get("hit") else r"\fad(300,250)")
+                 + rf"\frz{x.get('tilt', 0)}")
             continue
         anim = {"pop": r"\fscx70\fscy70\t(0,110,\fscx105\fscy105)\t(110,190,\fscx100\fscy100)",
                 "fade": r"\fad(250,250)", "none": "",
@@ -410,6 +425,12 @@ def build_audio(e, path):
                 r = np.linspace(0, 1, k)[:, None]
                 y[:k] *= r
                 y[-k:] *= r[::-1]
+            if e.get("isolate_voice") or c.get("isolate_voice"):    # film sound only while someone speaks
+                tt, g = c["start"] + np.arange(len(y)) / SR * c["speed"], np.full(len(y), 0.0, np.float32)
+                for w in s["words"]:
+                    a, b = w["start"] - 0.08, w["end"] + 0.16
+                    g = np.maximum(g, np.interp(tt, [a - 0.08, a, b, b + 0.25], [0, 1, 1, 0]).astype(np.float32))
+                y *= g[:, None]
             put(voice, y * vol, c["at"])
         if c.get("sfx"):
             sfx(c["sfx"], c["at"], e.get("sfx_volume", 0.7))
