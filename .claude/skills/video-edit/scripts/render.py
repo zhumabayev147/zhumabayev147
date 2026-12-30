@@ -168,6 +168,8 @@ def video_filter(e, c, info, W, H):
         r, b = f"{l}+W/{Z}", f"{t}+H/{Z}"
         post.append(f"perspective=x0='{l}':y0='{t}':x1='{r}':y1='{t}':x2='{l}':y2='{b}':x3='{r}':y3='{b}'"
                     ":interpolation=cubic:sense=source:eval=frame")
+    if e.get("clean"):      # calm compression noise before the grade sharpens it
+        post.append("hqdn3d=1.2:1.2:4:4")
     if c.get("gamma"):
         post.append(f"eq=gamma={c['gamma']}")
     if g := GRADES[c.get("grade", e.get("grade", "none"))]:
@@ -216,7 +218,7 @@ def render_clip(e, i, W, H, tmp, preset):
     out = tmp / f"{i:04d}.mkv"
     run(["ffmpeg", "-y", "-v", "error", *inp, "-i", s["path"], "-an", "-filter_complex", f"[0:v]{chain}[v]",
          "-map", "[v]", "-frames:v", c["frames"] + c["hold"], "-r", e["output"]["fps"],
-         "-c:v", "libx264", "-preset", preset, "-crf", "14", out])
+         "-c:v", "libx264", "-preset", preset, "-crf", "14" if preset == "ultrafast" else "5", out])
     pulse = e.get("pulse") or {}
     beats = [b - c["at"] for b in pulse.get("times", []) if c["at"] - 1e-3 <= b < c["at"] + c["len"] - 0.05]
     if c.get("in") or c.get("out") or beats:
@@ -292,6 +294,38 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         add(layer, a, b, "{" + base + rf"\bord{sz * .16:.1f}\blur{sz * .2:.1f}" + "}" + body(True))
         add(layer + 1, a, b, "{" + base + rf"\bord{sz * .03:.1f}\blur1" + "}" + body(False))
 
+    def neon(x, sz, y):
+        """A neon sign switching on: letters catch one by one, colours split for a moment, then it hums and drifts wider."""
+        a, b, c = x["start"], x["end"], ass_color(x.get("color", "#FF1020"))
+        hot = "&H" + "".join(f"{round(v + (255 - v) * .42):02X}" for v in bytes.fromhex(c[4:10]))   # core stays lighter than its halo
+        L, cx, cy_ = round((b - a) * 1000), W / 2, H * y
+        drift = rf"\q2\fs{sz:.0f}\shad0\fsp{sz * .02:.1f}\t(0,{L},\fsp{sz * .13:.1f})"
+        land = r"\fscx128\fscy128\t(0,150,0.5,\fscx100\fscy100)"
+        n = len(x["text"])
+        order = sorted(range(n), key=lambda i: (i * 7 + 3) % n)     # scattered, but the same every render
+
+        def letters(alpha):
+            out = []
+            for i, ch in enumerate(x["text"]):
+                k = 18 * order.index(i)
+                on = rf"\alpha&HFF&\t({k},{k + 25},\alpha{alpha})\t({k + 50},{k + 65},\alpha&HD0&)\t({k + 80},{k + 105},\alpha{alpha})"
+                out.append("{" + on + "}" + esc(ch))
+            return "".join(out)
+
+        hum = "".join(rf"\t({t},{t + 30},\blur{sz * .10:.1f})\t({t + 45},{t + 110},\blur{sz * .34:.1f})" for t in (430, 560, 1010) if t + 110 < L)
+        p = rf"\pos({cx:.0f},{cy_:.0f})\fad(0,170)"
+        add(3, a, b, "{" + p + drift + land + rf"\1c{c}\3c{c}\bord{sz * .20:.1f}\blur{sz * .34:.1f}{hum}" + "}" + letters("&H78&"))
+        add(4, a, b, "{" + p + drift + land + rf"\1c{c}\3c{c}\bord{sz * .05:.1f}\blur{sz * .08:.1f}" + "}" + letters("&H20&"))
+        for t0, t1, off in ((0, .05, .16), (.05, .10, -.10), (.10, .16, .06), (b - a - .13, b - a - .07, .08), (b - a - .07, b - a, -.14)):
+            for col, s in (("&H00FFE000", 1), ("&H002010FF", -1)):       # cyan one way, red the other
+                add(5, a + t0, a + t1, "{" + rf"\pos({cx + s * off * sz:.0f},{cy_ + off * sz * .15:.0f})\q2\fs{sz:.0f}\shad0\bord0\blur1"
+                    rf"\fsp{sz * (.02 if t0 < .5 else .12):.1f}\alpha&H50&\1c{col}" + "}" + esc(x["text"]))
+        # crisp face, slightly hotter than the glow, so it reads as a light source
+        add(6, a, b, "{" + p + drift + land + r"\bord0\blur0.6\1c&HD8D8FF&\t(120,420,\1c" + hot + "&" + ")}" + letters("&H00&"))
+        # one outline ripples outwards on the hit
+        add(2, a, a + .42, "{" + rf"\pos({cx:.0f},{cy_:.0f})\q2\fs{sz:.0f}\shad0\1a&HFF&\3c{c}\3a&H50&\bord{sz * .02:.1f}\blur1.5"
+            r"\t(0,420,0.6,\fscx165\fscy165\3a&HFF&)" + "}" + esc(x["text"]))
+
     if cap:
         words = output_words(e)
         per, maxc, up = cap.get("words", 3), cap.get("max_chars", 18 if H > W else 36), cap.get("upper", False)
@@ -333,6 +367,9 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
     for x in e.get("texts", []):
         y = {"top": 0.16, "center": 0.5, "bottom": 0.82}.get(x.get("pos", "center"), x.get("pos", 0.5))
         sz = unit * x.get("size", 0.12)
+        if x.get("anim") == "neon":
+            neon(x, sz, y)
+            continue
         if x.get("anim") == "glow":
             c = ass_color(x.get("color", "#FFFFFF"))
             glow(3, x["start"], x["end"], lambda halo: rf"{{\1c{c}&\3c{c if halo else '&H00202020'}&"
@@ -512,8 +549,8 @@ def main():
         n = write_ass(e, W, H, tmp / "text.ass")
         run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", 0, "-i", "list.txt", "-i", "mix.wav",
              *(["-vf", "ass=text.ass"] if n else []), "-map", "0:v", "-map", "1:a",
-             "-c:v", "libx264", "-preset", "ultrafast" if a.preview else "medium", "-crf", 26 if a.preview else 18,
-             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+             "-c:v", "libx264", "-preset", "ultrafast" if a.preview else "slow", "-crf", 26 if a.preview else e["output"].get("crf", 18),
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart",
              Path(a.out).resolve()], cwd=tmp)
     i = probe(a.out)
     print(f"{a.out}: {i['width']}x{i['height']}, {i['duration']:.2f}s (planned {e['duration']:.2f}s), {n} text events")

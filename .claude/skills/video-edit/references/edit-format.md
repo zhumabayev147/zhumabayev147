@@ -54,7 +54,7 @@ Timing is worked out from the source words through cuts and speed changes. To ch
 
 ## Texts, sounds, music
 
-- `texts`, in edit time: `pos` `top`/`center`/`bottom` or 0-1; `anim` `pop`, `slam`, `fade`, `glow`, `none`; `size`, `color`.
+- `texts`, in edit time: `pos` `top`/`center`/`bottom` or 0-1; `anim` `pop`, `slam`, `fade`, `glow`, `neon` (letters switch on one by one with a colour split, then drift apart; size about .08), `none`; `size`, `color`.
 - `sfx`, in edit time: `type` `whoosh`, `impact`, `riser` (1.5 s, *ends* at `at`), `pop`, `click`; or `path` to a file. Top-level `sfx_volume` (0.7).
 - `music`: `start` in the song, `at` in the edit, `volume`, `loop`, `fade_out` (1 s), `duck` (true: drops under the voice), `duck_to` (0.3), `levels` ([[time, gain], ...] for holding music low under dialogue and lifting it at the drop).
 - Whole mix is set to `loudness` (-14 LUFS, usual for social platforms).
@@ -68,6 +68,10 @@ Clip keys `out` (how it leaves) and `in` (how it arrives); give both sides of a 
 ## Dialogue from a film that has its own score
 
 The film's music fights the song. `"isolate_voice": true` (whole edit or one clip) keeps film sound only around spoken words, so check the word times first. It can't remove score underneath a word: compare levels in and between words and choose lines with a gap of 14 dB or more. Under dialogue hold the song near 0.1 with `levels`, then lift it on the drop, and set `volume: 0` on every clip after it.
+
+## Best quality
+
+Point `sources` at the original file, or a near-lossless crop of it (`-crf 4`); every re-encode costs detail. `"output": {"fps": 60, "crf": 11}` makes transitions smoother and the file larger. `"clean": true` calms compression noise before the grade sharpens it. Rendering above the source's own resolution adds no detail.
 
 ## Matching a reference edit
 
